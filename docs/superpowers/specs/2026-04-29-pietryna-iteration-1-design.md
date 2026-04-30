@@ -392,9 +392,9 @@ export async function getAvailability(id: string): Promise<{ bookedDates: string
 ### 8.3 `.env.local.example`
 
 ```
-HOSTIFY_API_URL=https://go.hostify.pl/api
+HOSTIFY_API_URL=https://api-rms.hostify.com
 HOSTIFY_API_KEY=
-NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=
+NEXT_PUBLIC_GOOGLE_MAPS_KEY=
 ```
 
 (W iteracji 1 nieużywane; placeholdery przygotowane na moduły M1 i M6.)
