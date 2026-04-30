@@ -1,7 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  images: {
+    remotePatterns: [
+      { protocol: "https", hostname: "**.hostify.com" },
+      { protocol: "https", hostname: "go.hostify.pl" },
+    ],
+  },
 };
 
 export default nextConfig;
