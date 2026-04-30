@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
 import type { DateRange } from "react-day-picker";
 import { Users } from "lucide-react";
 import { AvailabilityCalendar } from "@/components/AvailabilityCalendar";
@@ -8,12 +8,6 @@ import type { Listing } from "@/lib/hostify";
 
 interface BookingWidgetProps {
   apartment: Listing;
-}
-
-interface CalendarDay {
-  date: string;
-  available: boolean;
-  price: number | null;
 }
 
 const fmtDate = (d: Date) => d.toISOString().slice(0, 10);
@@ -27,50 +21,16 @@ const fmtPolish = (d: Date) =>
 export function BookingWidget({ apartment }: BookingWidgetProps) {
   const [range, setRange] = useState<DateRange | undefined>(undefined);
   const [guests, setGuests] = useState(2);
-  const [calendarDays, setCalendarDays] = useState<CalendarDay[]>([]);
-  const [loading, setLoading] = useState(true);
 
-  // Fetch calendar once (next 6 months) on mount / listing change.
-  useEffect(() => {
-    const start = new Date();
-    const end = new Date();
-    end.setMonth(end.getMonth() + 6);
-
-    const ctrl = new AbortController();
-    setLoading(true);
-    fetch(
-      `/api/booking/calendar?listing_id=${apartment.id}&start_date=${fmtDate(start)}&end_date=${fmtDate(end)}`,
-      { signal: ctrl.signal }
-    )
-      .then((r) => r.json())
-      .then((d: { success: boolean; days?: CalendarDay[] }) => {
-        if (d.success && d.days) setCalendarDays(d.days);
-        setLoading(false);
-      })
-      .catch((e: Error) => {
-        if (e.name === "AbortError") return;
-        setLoading(false);
-      });
-    return () => ctrl.abort();
-  }, [apartment.id]);
-
-  // Booked days → disabled in calendar
+  // Compute unavailable dates directly from mock data (no API call needed
+  // in static export — in module M1 this will come from Hostify API).
   const unavailableDates = useMemo(
-    () =>
-      calendarDays
-        .filter((d) => !d.available)
-        .map((d) => new Date(d.date + "T00:00:00")),
-    [calendarDays]
+    () => apartment.bookedDates.map((d) => new Date(d + "T00:00:00")),
+    [apartment.bookedDates]
   );
 
-  // Lookup table: date string → per-day price from Hostify
-  const priceByDate = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const d of calendarDays) {
-      if (typeof d.price === "number" && d.price > 0) m.set(d.date, d.price);
-    }
-    return m;
-  }, [calendarDays]);
+  // In iteration 1 all nights use basePrice — M1 will supply per-day pricing.
+  const priceByDate = useMemo(() => new Map<string, number>(), []);
 
   const nights =
     range?.from && range?.to
@@ -150,7 +110,7 @@ export function BookingWidget({ apartment }: BookingWidgetProps) {
           onRangeChange={setRange}
           unavailableDates={unavailableDates}
           priceByDate={priceByDate}
-          loading={loading}
+          loading={false}
           numberOfMonths={1}
         />
       </div>
