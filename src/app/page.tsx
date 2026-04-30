@@ -1,103 +1,183 @@
-import Image from "next/image";
+import Link from "next/link";
+import { MapPin, Sparkles, ShieldCheck, Clock } from "lucide-react";
+import { SearchBar } from "@/components/SearchBar";
+import { ApartmentCard } from "@/components/ApartmentCard";
+import { HeroParallax } from "@/components/HeroParallax";
+import { RevealOnScroll } from "@/components/RevealOnScroll";
+import { getListings } from "@/lib/hostify";
 
-export default function Home() {
+export default async function HomePage() {
+  const apartments = await getListings();
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
-
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+    <>
+      {/* Hero z parallax */}
+      <HeroParallax imageSrc="/images/hero.jpg">
+        <h1 className="text-4xl md:text-6xl lg:text-7xl font-light text-white tracking-tight leading-tight">
+          Luksusowe apartamenty
+          <br />
+          <span className="text-brand-accent">przy Piotrkowskiej</span>
+        </h1>
+        <p className="mt-6 text-lg md:text-xl text-white/85 max-w-2xl mx-auto font-light">
+          100 m² · prywatna sauna · jacuzzi · self check-in 24/7.
+          Domowe SPA, którego nie znajdziesz w żadnym hotelu.
+        </p>
+        <div className="mt-10 flex justify-center">
+          <SearchBar />
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+      </HeroParallax>
+
+      {/* Trust badges */}
+      <RevealOnScroll>
+        <section className="border-b border-brand-border">
+          <div className="mx-auto max-w-7xl px-6 py-12 lg:px-8">
+            <div className="grid grid-cols-2 gap-8 md:grid-cols-4">
+              {[
+                { icon: Sparkles, title: "Najwyższy standard", desc: "100 m² apartamenty premium" },
+                { icon: MapPin, title: "Lokalizacja Piotrkowska", desc: "Serce Łodzi w zasięgu kroku" },
+                { icon: ShieldCheck, title: "Domowe SPA", desc: "Sauna i jacuzzi prywatnie" },
+                { icon: Clock, title: "Check-in 24/7", desc: "Samodzielne zameldowanie" },
+              ].map((badge) => (
+                <div key={badge.title} className="text-center">
+                  <badge.icon size={28} className="mx-auto text-brand-accent mb-3" strokeWidth={1.5} />
+                  <h3 className="text-sm font-medium text-brand-primary font-[var(--font-body)]">
+                    {badge.title}
+                  </h3>
+                  <p className="mt-1 text-xs text-neutral-500">{badge.desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      </RevealOnScroll>
+
+      {/* Apartamenty */}
+      <RevealOnScroll>
+        <section className="py-20 md:py-28" id="apartamenty">
+          <div className="mx-auto max-w-7xl px-6 lg:px-8">
+            <div className="text-center mb-14">
+              <h2 className="text-3xl md:text-4xl text-brand-primary">
+                Nasze apartamenty
+              </h2>
+              <p className="mt-4 text-neutral-500 max-w-xl mx-auto">
+                Dwa wyjątkowe apartamenty w samym sercu Łodzi. Każdy
+                starannie urządzony i wyposażony, by zapewnić Ci komfort
+                najwyższej klasy.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 max-w-4xl mx-auto">
+              {apartments.map((apt) => (
+                <ApartmentCard key={apt.id} apartment={apt} />
+              ))}
+            </div>
+          </div>
+        </section>
+      </RevealOnScroll>
+
+      {/* Pietryna — about preview */}
+      <RevealOnScroll>
+        <section className="bg-brand-light py-20 md:py-28">
+          <div className="mx-auto max-w-7xl px-6 lg:px-8">
+            <div className="grid grid-cols-1 gap-16 lg:grid-cols-2 items-center">
+              <div>
+                <h2 className="text-3xl md:text-4xl text-brand-primary">
+                  Pietryna Apartments
+                </h2>
+                <p className="mt-2 text-lg text-brand-accent font-[var(--font-heading)]">
+                  Luksus z duszą Łodzi
+                </p>
+                <p className="mt-6 text-neutral-600 leading-relaxed">
+                  Pietryna Apartments to idealne miejsce dla osób poszukujących
+                  luksusowego wypoczynku z całodobowym dostępem do sauny, jacuzzi
+                  oraz atrakcji deptaku na Piotrkowskiej. U nas można odpocząć,
+                  przeprowadzić spotkanie biznesowe, czy po prostu spędzić czas
+                  po zwiedzaniu miasta.
+                </p>
+                <p className="mt-4 text-neutral-600 leading-relaxed">
+                  Jeśli cenicie sobie prywatność i obsługę na wyłączność,
+                  spełnimy Wasze oczekiwania dużo lepiej niż niejeden hotel.
+                </p>
+                <Link
+                  href="/o-nas"
+                  className="mt-8 inline-block text-sm font-medium text-brand-accent hover:text-brand-primary transition-colors border-b border-brand-accent"
+                >
+                  Poznaj nas bliżej
+                </Link>
+              </div>
+              <div className="relative aspect-[4/3] rounded-lg overflow-hidden bg-neutral-200">
+                <img
+                  src="/images/apartment-1/jacuzzi.png"
+                  alt="Wnętrze Pietryna Apartments"
+                  className="h-full w-full object-cover"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+      </RevealOnScroll>
+
+      {/* Domowe SPA */}
+      <RevealOnScroll>
+        <section className="py-20 md:py-28">
+          <div className="mx-auto max-w-7xl px-6 lg:px-8">
+            <div className="text-center mb-14">
+              <h2 className="text-3xl md:text-4xl text-brand-primary">
+                Domowe SPA
+              </h2>
+              <p className="mt-4 text-neutral-500 max-w-xl mx-auto">
+                Prywatna sauna fińska, jacuzzi i strefa relaksu — wszystko
+                w Twoim apartamencie. Bez kolejek, bez obcych. Tylko Ty.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+              {[
+                { title: "Sauna fińska", desc: "Tradycyjna sauna w zasięgu kroku z sypialni. Pełna prywatność.", image: "/images/apartment-1/sauna.png" },
+                { title: "Jacuzzi", desc: "Strefa relaksu z hydromasażem dla 2 osób. Idealne zakończenie dnia.", image: "/images/apartment-1/jacuzzi.png" },
+                { title: "Łazienka SPA", desc: "Marmur, drewno, miękkie światło. Nie pójdziesz do hotelu.", image: "/images/apartment-1/lazienka.jpg" },
+              ].map((place) => (
+                <Link
+                  key={place.title}
+                  href="/oferta"
+                  className="group relative aspect-[3/4] overflow-hidden rounded-lg bg-neutral-200 block"
+                >
+                  <img
+                    src={place.image}
+                    alt={place.title}
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+                  <div className="absolute bottom-0 p-6">
+                    <h3 className="text-xl text-white font-[var(--font-heading)]">
+                      {place.title}
+                    </h3>
+                    <p className="mt-2 text-sm text-white/80">{place.desc}</p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      </RevealOnScroll>
+
+      {/* CTA dark */}
+      <RevealOnScroll>
+        <section className="bg-brand-primary py-20">
+          <div className="mx-auto max-w-3xl px-6 text-center">
+            <h2 className="text-3xl md:text-4xl text-white">
+              Zarezerwuj swój apartament
+            </h2>
+            <p className="mt-4 text-neutral-300 text-lg font-light">
+              Sprawdź dostępność i zadzwoń. Rezerwacja telefonicznie — szybko i bezpiecznie.
+            </p>
+            <Link
+              href="tel:+48668717211"
+              className="mt-8 inline-block rounded-sm bg-brand-accent px-10 py-4 text-sm font-medium text-white transition-all hover:bg-brand-accent-hover"
+            >
+              Zadzwoń: +48 668 717 211
+            </Link>
+          </div>
+        </section>
+      </RevealOnScroll>
+    </>
   );
 }
