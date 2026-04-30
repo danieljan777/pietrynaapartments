@@ -59,11 +59,8 @@ export async function getCalendar(
  * do `apartment.bookingUrl` (tel:/mailto:). Funkcja istnieje dla kompatybilności
  * sygnatur z chillin (np. gdyby ktoś chciał ją wywołać w przyszłości).
  */
-export function getBookingUrl(
-  listingId: string,
-  _checkIn?: string,
-  _checkOut?: string
-): string {
+export function getBookingUrl(listingId: string): string {
+  // W iteracji 1 ignorujemy daty — w M1 podpis zostanie rozszerzony o checkIn/checkOut.
   const apt = apartments.find((a) => a.id === listingId || a.slug === listingId);
   return apt?.bookingUrl ?? "tel:+48668717211";
 }
