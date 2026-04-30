@@ -1,0 +1,13 @@
+import type { MetadataRoute } from "next";
+
+export default function sitemap(): MetadataRoute.Sitemap {
+  const base = "https://pietrynaapartments.pl";
+  const pages = ["", "/apartament-1", "/apartament-2", "/oferta", "/o-nas", "/kontakt"];
+  const lastModified = new Date();
+  return pages.map((p) => ({
+    url: `${base}${p}`,
+    lastModified,
+    changeFrequency: "monthly" as const,
+    priority: p === "" ? 1.0 : 0.8,
+  }));
+}
