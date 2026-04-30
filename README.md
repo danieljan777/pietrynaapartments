@@ -1,36 +1,43 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Pietryna Apartments
 
-## Getting Started
+Strona pietrynaapartments.pl w Next.js 15 + React 19 + TypeScript + Tailwind 4.
+Iteracja 1 — statyczna wersja gotowa do dalszej rozbudowy o moduły.
 
-First, run the development server:
+## Wymagania
+
+- Node.js 20 LTS+
+- npm 9+
+
+## Uruchomienie (development)
 
 ```bash
+npm install
+cp .env.local.example .env.local   # opcjonalnie, klucze API potrzebne dopiero w M1
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Strona działa pod `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Build produkcyjny
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run build
+npm start
+```
 
-## Learn More
+## Struktura
 
-To learn more about Next.js, take a look at the following resources:
+- `src/app/` — routy (Next.js App Router)
+- `src/components/` — komponenty UI (Header, Footer, BookingWidget, etc.)
+- `src/data/apartments.ts` — statyczne dane 2 apartamentów
+- `src/lib/hostify.ts` — stub Hostify (do podmiany w module M1)
+- `public/images/` — logo, hero, zdjęcia apartamentów
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Co dalej (moduły poza iteracją 1)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Patrz `docs/superpowers/specs/2026-04-29-pietryna-iteration-1-design.md`
+sekcja 12 — roadmapa M1–M8 (Hostify, płatności, formularz, i18n, SEO, blog, deployment).
 
-## Deploy on Vercel
+## Kontakt
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+biuro@pietrynaapartments.pl · +48 668 717 211 · ul. Piotrkowska 103/105, 90-004 Łódź
