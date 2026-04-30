@@ -5,7 +5,7 @@ import { Footer } from "@/components/Footer";
 import { PageTransition } from "@/components/PageTransition";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://vh15563.vh.net.pl"),
+  metadataBase: new URL("https://pietrynaapartments.pl"),
   title: {
     default: "Pietryna Apartments — Luksusowe apartamenty przy Piotrkowskiej | Łódź",
     template: "%s | Pietryna Apartments",
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "pl_PL",
-    url: "https://vh15563.vh.net.pl/pietrynaapartments-next",
+    url: "https://pietrynaapartments.pl",
     siteName: "Pietryna Apartments",
     title: "Pietryna Apartments — Luksusowe apartamenty przy Piotrkowskiej",
     description:
@@ -41,7 +41,7 @@ export const metadata: Metadata = {
     description: "Luksusowe apartamenty z sauną i jacuzzi przy Piotrkowskiej w Łodzi.",
   },
   robots: { index: true, follow: true },
-  alternates: { canonical: "https://vh15563.vh.net.pl/pietrynaapartments-next" },
+  alternates: { canonical: "https://pietrynaapartments.pl" },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -63,7 +63,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               "@type": "LodgingBusiness",
               name: "Pietryna Apartments",
               description: "Luksusowe apartamenty z sauną i jacuzzi przy Piotrkowskiej w Łodzi",
-              url: "https://vh15563.vh.net.pl/pietrynaapartments-next",
+              url: "https://pietrynaapartments.pl",
               telephone: "+48-668-717-211",
               email: "biuro@pietrynaapartments.pl",
               address: {

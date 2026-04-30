@@ -1,13 +1,13 @@
 # Pietryna Apartments — Apache config dla statycznego exportu Next.js
-# Umieść zawartość folderu `out/` w katalogu `/pietrynaapartments-next/` na serwerze.
+# Umieść zawartość folderu `out/` w głównym katalogu domeny (public_html/).
 
 # Niestandardowa strona 404
-ErrorDocument 404 /pietrynaapartments-next/404.html
+ErrorDocument 404 /404.html
 
 # Zezwól na dostęp do _next/static (JS/CSS chunki)
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  RewriteBase /pietrynaapartments-next/
+  RewriteBase /
 
   # Bez przeciążania – jeśli plik istnieje, serwuj go bezpośrednio
   RewriteCond %{REQUEST_FILENAME} -f

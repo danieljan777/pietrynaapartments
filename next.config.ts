@@ -3,8 +3,6 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // Static export — generates plain HTML/CSS/JS deployable on any web server.
   output: "export",
-  // Serve from subdirectory on vh15563.vh.net.pl
-  basePath: "/pietrynaapartments-next",
   // Trailing slash → /apartament-1/ → apartament-1/index.html (Apache-friendly)
   trailingSlash: true,
   images: {
