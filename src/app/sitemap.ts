@@ -1,7 +1,5 @@
 import type { MetadataRoute } from "next";
 
-export const dynamic = "force-static";
-
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = "https://pietrynaapartments.pl";
   const pages = ["", "/apartament-1", "/apartament-2", "/oferta", "/o-nas", "/kontakt"];
