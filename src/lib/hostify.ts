@@ -10,17 +10,30 @@
  * NOT the longer base64-encoded string with `-account_id-user_id` suffix.
  *
  * Docs: https://us.hostify.com/docs
- *
- * NOTE for Pietryna: listy apartamentów pobierane są z Hostify i matchowane
- * po slugu. Aby URL-e /apartament-1 i /apartament-2 działały poprawnie,
- * nazwy listingów w Hostify powinny brzmieć "Apartament 1" i "Apartament 2"
- * (slugify → "apartament-1", "apartament-2"). Jeśli nazwy są inne, zmodyfikuj
- * getListingBySlug() poniżej lub dodaj niestandardowe mapowanie.
  */
 
 const HOSTIFY_API_URL =
   process.env.HOSTIFY_API_URL || "https://api-rms.hostify.com";
 const HOSTIFY_API_KEY = process.env.HOSTIFY_API_KEY || "";
+
+/**
+ * Mapowanie slug strony → numeryczny ID listingu w Hostify.
+ * Dzięki temu URL /apartament-1 zawsze pobiera właściwy listing,
+ * niezależnie od nazwy w Hostify.
+ *
+ * ID znajdziesz w panelu Hostify: Properties → [apartament] → URL zawiera ID.
+ */
+const SLUG_TO_HOSTIFY_ID: Record<string, string> = {
+  "apartament-1": "700052613",
+  "apartament-2": "700052615",
+};
+
+/** Reverse map: Hostify ID (string) → slug strony */
+const HOSTIFY_ID_TO_SLUG: Record<string, string> = Object.fromEntries(
+  Object.entries(SLUG_TO_HOSTIFY_ID)
+    .filter(([, id]) => id)
+    .map(([slug, id]) => [id, slug])
+);
 
 // ─── Types (what the rest of the app expects) ─────────────────────
 
@@ -531,7 +544,8 @@ function toListing(raw: HostifyListingRaw): Listing {
   return {
     id: String(raw.id),
     name: raw.name || raw.nickname || `Apartament ${raw.id}`,
-    slug: slugify(raw.name || raw.nickname || `apartament-${raw.id}`),
+    // Użyj slug z mapy HOSTIFY_ID_TO_SLUG (jeśli znany), inaczej slugify z nazwy.
+    slug: HOSTIFY_ID_TO_SLUG[String(raw.id)] || slugify(raw.name || raw.nickname || `apartament-${raw.id}`),
     description: longDesc || raw.name || "",
     shortDescription: short || raw.nickname || "",
     address: {
@@ -637,7 +651,13 @@ export async function getListings(): Promise<Listing[]> {
       })
     );
 
-    return enriched.map(toListing);
+    // Filtruj tylko znane ID Pietryny (jeśli mapa jest uzupełniona).
+    const knownIds = Object.values(SLUG_TO_HOSTIFY_ID).filter(Boolean);
+    const filtered = knownIds.length > 0
+      ? enriched.filter((r) => knownIds.includes(String(r.id)))
+      : enriched;
+
+    return filtered.map(toListing);
   } catch (err) {
     console.error("[hostify] getListings failed:", err);
     const { apartments } = await import("@/data/apartments");
@@ -647,30 +667,44 @@ export async function getListings(): Promise<Listing[]> {
 
 /**
  * Fetch one listing by slug.
- *
- * Matching strategy (for Pietryna's fixed routes /apartament-1, /apartament-2):
- * 1. Exact slug match (works if Hostify listing name = "Apartament 1" etc.)
- * 2. Prefix match — slug starts with the requested value (e.g. Hostify returns
- *    "apartament-1-z-sauna-i-jacuzzi" for a listing named "Apartament 1 — z sauną i jacuzzi")
- * 3. Falls back to local data/apartments.ts if nothing found.
+ * Jeśli slug jest w SLUG_TO_HOSTIFY_ID, pobiera bezpośrednio po ID Hostify
+ * (niezależnie od nazwy listingu w panelu). W przeciwnym wypadku szuka po slugu.
  */
 export async function getListingBySlug(
   slug: string
 ): Promise<Listing | undefined> {
   try {
-    const list = await getListings();
-
-    // 1. Exact match
-    let summary = list.find((l) => l.slug === slug);
-
-    // 2. Prefix match (e.g. "apartament-1" matches "apartament-1-z-sauna")
-    if (!summary) {
-      summary = list.find(
-        (l) => l.slug === slug ||
-               l.slug.startsWith(slug + "-") ||
-               slug.startsWith(l.slug + "-")
-      );
+    // Bezpośrednie pobranie po ID — pewne i szybkie.
+    const hostifyId = SLUG_TO_HOSTIFY_ID[slug];
+    if (hostifyId) {
+      const listingId = Number(hostifyId);
+      const [data, calendarTodayPrice] = await Promise.all([
+        hostifyGet<HostifyListingResponse>(`/listings/${hostifyId}`, {
+          include_related_objects: 1,
+        }),
+        fetchCalendarTodayPrice(listingId),
+      ]);
+      if (!data?.listing) {
+        // Fallback do danych lokalnych dla tego slugu
+        const { apartments } = await import("@/data/apartments");
+        return apartments.find((a) => a.slug === slug);
+      }
+      return toListing({
+        ...data.listing,
+        amenities: data.amenities ?? data.listing.amenities,
+        photos: data.photos ?? data.listing.photos,
+        description: data.description ?? data.listing.description,
+        default_daily_price: calendarTodayPrice ?? data.listing.default_daily_price,
+      });
     }
+
+    // Fallback: szukaj po slugu wśród wszystkich listingów.
+    const list = await getListings();
+    const summary = list.find(
+      (l) => l.slug === slug ||
+             l.slug.startsWith(slug + "-") ||
+             slug.startsWith(l.slug + "-")
+    );
 
     if (!summary) return undefined;
 
