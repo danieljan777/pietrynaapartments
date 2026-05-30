@@ -121,7 +121,6 @@ export default async function OfertaPage({ params }: PageProps) {
       <HeroParallax
         imageSrc="/images/apartment-1/sauna.png"
         className="relative flex min-h-[50vh] items-center justify-center overflow-hidden bg-neutral-100 pt-20"
-        parallaxAmount={100}
       >
         <h1 className="text-4xl md:text-5xl font-light text-white tracking-tight">
           {t("hero_title")}

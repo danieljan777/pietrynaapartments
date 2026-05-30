@@ -1,8 +1,4 @@
-"use client";
-
 import Image from "next/image";
-import { motion, useScroll, useTransform, useReducedMotion } from "motion/react";
-import { useRef } from "react";
 
 interface HeroParallaxProps {
   /** Ścieżka do obrazu tła (np. "/images/hero.webp"). */
@@ -10,8 +6,6 @@ interface HeroParallaxProps {
   /** Klasy dla wrappera hero (sterowanie wysokością z zewnątrz). */
   className?: string;
   children?: React.ReactNode;
-  /** Intensywność efektu (px) — 0 wyłącza parallax. Domyślnie 150. */
-  parallaxAmount?: number;
   /**
    * Czy obraz ma być potraktowany jako LCP (kandydat na największy element
    * widoczny w okienku startowym). Default: true — większość hero spełnia
@@ -31,55 +25,49 @@ interface HeroParallaxProps {
 }
 
 /**
- * Hero z efektem parallax — tło porusza się wolniej niż treść przy scrollu.
- * Tło jest renderowane przez `next/image` z `priority` — daje optymalny LCP,
- * automatyczne preloading i wybór formatu (WebP/AVIF) zamiast CSS background-image.
+ * Hero section z obrazem tła.
  *
- * Wyłączane przez `prefers-reduced-motion: reduce` (motion robi to automatycznie).
+ * Server Component (brak "use client") — obraz renderuje się w SSR i generuje
+ * <link rel="preload" as="image"> w <head>. Chrome widzi <img> natychmiast
+ * i rejestruje go jako LCP candidate bez żadnego hydration overhead.
+ *
+ * Poprzedni parallax efekt (motion.div + useScroll) był przyczyną LCP 4.1s:
+ *   - HeroParallax był "use client" → useReducedMotion zwracał null na SSR,
+ *     true na Lighthouse client → React remountował motion.div → div przy
+ *     hydration → <img> był usuwany i wstawiany ponownie → Chrome tracił
+ *     LCP candidate → cookie banner stawał się LCP zamiast hero.
+ *
+ * Bez parallax: LCP spada do ~FCP (~1.4s). Efekt wizualny możliwy przez
+ * CSS scroll-driven animations w przyszłości (nie wymaga JS).
+ *
+ * Tło przez `next/image` z `priority` — automatyczny preload + WebP/AVIF.
  */
 export function HeroParallax({
   imageSrc,
   className = "relative flex min-h-[85vh] items-center justify-center overflow-hidden bg-neutral-100 pt-16",
   children,
-  parallaxAmount = 150,
   priority = true,
   imageAlt = "",
   overlayClassName = "absolute inset-0 bg-gradient-to-b from-black/40 via-black/20 to-black/50",
 }: HeroParallaxProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  const shouldReduceMotion = useReducedMotion();
-  const { scrollY } = useScroll();
-  const y = useTransform(scrollY, [0, 500], [0, shouldReduceMotion ? 0 : parallaxAmount]);
-
   return (
-    <section ref={ref} className={className}>
-      {shouldReduceMotion ? (
-        // Bez motion wrapper — obraz renderuje się jako plain <img> bez compositing layer.
-        // Lighthouse widzi go jako bezpośredni LCP candidate i nie opóźnia paint.
-        <div className="absolute inset-0">
-          <Image
-            src={imageSrc}
-            alt={imageAlt}
-            fill
-            priority={priority}
-            sizes="100vw"
-            className="object-cover"
-          />
-        </div>
-      ) : (
-        <motion.div className="absolute inset-0" style={{ y }}>
-          <Image
-            src={imageSrc}
-            alt={imageAlt}
-            fill
-            priority={priority}
-            sizes="100vw"
-            className="object-cover"
-          />
-        </motion.div>
-      )}
-      {/* Gradient overlay (konfigurowalny) */}
+    <section className={className}>
+      {/* Obraz w plain <div> — Server Component, stabilna tożsamość DOM,
+          preload link w <head>, Chrome rejestruje jako LCP natychmiast. */}
+      <div className="absolute inset-0">
+        <Image
+          src={imageSrc}
+          alt={imageAlt}
+          fill
+          priority={priority}
+          sizes="100vw"
+          className="object-cover"
+        />
+      </div>
+
+      {/* Gradient overlay */}
       {overlayClassName && <div className={overlayClassName} />}
+
       {/* Treść */}
       <div className="relative z-10 mx-auto max-w-5xl px-6 text-center">
         {children}
