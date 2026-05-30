@@ -91,6 +91,16 @@ export default async function HomePage({ params }: PageProps) {
 
   return (
     <>
+      {/* Preload hero image — najwcześniejszy możliwy hint dla przeglądarki.
+          unoptimized w HeroParallax → URL = /images/hero.webp (direct static file).
+          fetchpriority="high" + as="image" = browser loads BEFORE parsing JS/CSS. */}
+      {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+      <link
+        rel="preload"
+        as="image"
+        href="/images/hero.webp"
+      />
+
       {/* Hero + interaktywne wyszukiwanie (Faza 2 wyszukiwarki).
           Komponent zawiera HeroParallax, SearchBar i — gdy klient wyszuka
           — sekcję wyników inline. Reszta strony niżej zostaje bez zmian. */}

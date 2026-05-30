@@ -55,11 +55,17 @@ export function HeroParallax({
       {/* Obraz w plain <div> — Server Component, stabilna tożsamość DOM,
           preload link w <head>, Chrome rejestruje jako LCP natychmiast. */}
       <div className="absolute inset-0">
+        {/* unoptimized — serwuje plik bezpośrednio (np. /images/hero.webp 170KB),
+            omija /_next/image API która na vh.pl (shared hosting) może przetwarzać
+            obraz 2-4s przy zimnym cache → to blokuje LCP.
+            Hero jest już ręcznie zoptymalizowany (WebP 1920px, 170KB) więc
+            dodatkowa optymalizacja nie jest potrzebna. */}
         <Image
           src={imageSrc}
           alt={imageAlt}
           fill
           priority={priority}
+          unoptimized
           sizes="100vw"
           className="object-cover"
         />
