@@ -56,8 +56,10 @@ export function CookieConsent() {
     setMounted(true);
     const existing = getConsent();
     if (!existing) {
-      const tmr = window.setTimeout(() => setShow(true), 500);
-      return () => window.clearTimeout(tmr);
+      // Bez sztucznego opóźnienia — banner pojawia się natychmiast po hydration.
+      // 500ms delay powodowało że cookie <p> był LCP elementem (pojawiał się
+      // po hero image i był dużym elementem w viewporcie → 2370ms LCP delay).
+      setShow(true);
     } else {
       setFunctional(existing.functional);
       setAnalytics(existing.analytics);

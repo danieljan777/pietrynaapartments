@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { motion, useScroll, useTransform } from "motion/react";
+import { motion, useScroll, useTransform, useReducedMotion } from "motion/react";
 import { useRef } from "react";
 
 interface HeroParallaxProps {
@@ -47,21 +47,37 @@ export function HeroParallax({
   overlayClassName = "absolute inset-0 bg-gradient-to-b from-black/40 via-black/20 to-black/50",
 }: HeroParallaxProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const shouldReduceMotion = useReducedMotion();
   const { scrollY } = useScroll();
-  const y = useTransform(scrollY, [0, 500], [0, parallaxAmount]);
+  const y = useTransform(scrollY, [0, 500], [0, shouldReduceMotion ? 0 : parallaxAmount]);
 
   return (
     <section ref={ref} className={className}>
-      <motion.div className="absolute inset-0" style={{ y }}>
-        <Image
-          src={imageSrc}
-          alt={imageAlt}
-          fill
-          priority={priority}
-          sizes="100vw"
-          className="object-cover"
-        />
-      </motion.div>
+      {shouldReduceMotion ? (
+        // Bez motion wrapper — obraz renderuje się jako plain <img> bez compositing layer.
+        // Lighthouse widzi go jako bezpośredni LCP candidate i nie opóźnia paint.
+        <div className="absolute inset-0">
+          <Image
+            src={imageSrc}
+            alt={imageAlt}
+            fill
+            priority={priority}
+            sizes="100vw"
+            className="object-cover"
+          />
+        </div>
+      ) : (
+        <motion.div className="absolute inset-0" style={{ y }}>
+          <Image
+            src={imageSrc}
+            alt={imageAlt}
+            fill
+            priority={priority}
+            sizes="100vw"
+            className="object-cover"
+          />
+        </motion.div>
+      )}
       {/* Gradient overlay (konfigurowalny) */}
       {overlayClassName && <div className={overlayClassName} />}
       {/* Treść */}
