@@ -70,17 +70,17 @@ const SPA_CARDS = [
   {
     titleKey: "spa_card_sauna_title" as const,
     descKey: "spa_card_sauna_desc" as const,
-    image: "/images/apartment-1/sauna.png",
+    image: "/images/apartment-1/sauna.webp",
   },
   {
     titleKey: "spa_card_jacuzzi_title" as const,
     descKey: "spa_card_jacuzzi_desc" as const,
-    image: "/images/apartment-1/jacuzzi.png",
+    image: "/images/apartment-1/jacuzzi.webp",
   },
   {
     titleKey: "spa_card_bathroom_title" as const,
     descKey: "spa_card_bathroom_desc" as const,
-    image: "/images/apartment-1/lazienka.jpg",
+    image: "/images/apartment-1/lazienka.webp",
   },
 ];
 
@@ -185,7 +185,7 @@ export default async function HomePage({ params }: PageProps) {
               </div>
               <div className="relative aspect-[4/3] rounded-lg overflow-hidden bg-neutral-200">
                 <Image
-                  src="/images/apartment-1/jacuzzi.png"
+                  src="/images/apartment-1/jacuzzi.webp"
                   alt={t("about_image_alt")}
                   fill
                   sizes="(max-width: 1024px) 100vw, 50vw"

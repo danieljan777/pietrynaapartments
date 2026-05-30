@@ -46,7 +46,7 @@ export function ApartmentCard({ apartment, linkParams }: ApartmentCardProps) {
           src={
             apartment.coverImage ||
             apartment.images[0]?.url ||
-            "/images/apartment-1/jacuzzi.png"
+            "/images/apartment-1/jacuzzi.webp"
           }
           alt={apartment.name}
           fill

@@ -40,12 +40,12 @@ export const apartments: Listing[] = [
       lng: PIETRYNA_COORDS.lng,
     },
     images: [
-      { url: "/images/apartment-1/jacuzzi.png",   caption: "Jacuzzi w apartamencie" },
-      { url: "/images/apartment-1/sauna.png",      caption: "Sauna fińska" },
-      { url: "/images/apartment-1/lazienka.jpg",   caption: "Łazienka z sauną" },
-      { url: "/images/apartment-1/sypialnia.jpg",  caption: "Sypialnia" },
-      { url: "/images/apartment-1/salon-1.jpg",    caption: "Salon" },
-      { url: "/images/apartment-1/salon-2.jpg",    caption: "Strefa wypoczynku" },
+      { url: "/images/apartment-1/jacuzzi.webp",   caption: "Jacuzzi w apartamencie" },
+      { url: "/images/apartment-1/sauna.webp",      caption: "Sauna fińska" },
+      { url: "/images/apartment-1/lazienka.webp",   caption: "Łazienka z sauną" },
+      { url: "/images/apartment-1/sypialnia.webp",  caption: "Sypialnia" },
+      { url: "/images/apartment-1/salon-1.webp",    caption: "Salon" },
+      { url: "/images/apartment-1/salon-2.webp",    caption: "Strefa wypoczynku" },
     ],
     amenities: [
       "Sauna fińska",
