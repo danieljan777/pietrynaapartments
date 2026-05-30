@@ -30,9 +30,14 @@
   --color-error:   #dc2626;
   --color-warning: #f59e0b;
 
-  /* Typography */
+  /*
+   * Typography
+   * --font-body i --font-heading są nadpisywane w runtime przez next/font
+   * (`Inter` i `Playfair Display` ładowane w `app/layout.tsx`).
+   * Wartości tutaj to fallback, gdyby font się nie załadował.
+   */
   --font-heading: "Playfair Display", "Cormorant Garamond", Georgia, serif;
-  --font-body:    "Inter", "Helvetica Neue", sans-serif;
+  --font-body:    "Inter", "Helvetica Neue", system-ui, sans-serif;
 
   /* Spacing */
   --spacing-section:    6rem;
@@ -45,19 +50,35 @@ html {
   scroll-padding-top: 80px;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  /* Firefox scrollbar — uzupełnia stylowanie WebKit poniżej. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-neutral-300) var(--color-neutral-100);
 }
 
 body {
-  font-family: var(--font-body);
+  font-family: var(--font-body), system-ui, sans-serif;
   color: var(--color-neutral-800);
   background-color: #ffffff;
 }
 
-h1, h2, h3, h4 {
-  font-family: var(--font-heading);
-  font-weight: 400;
-  letter-spacing: 0.02em;
-  color: var(--color-brand-primary);
+/*
+ * Domyślne stylowanie nagłówków — wrap w @layer base żeby utility classes
+ * Tailwind v4 (text-white, text-brand-accent itp.) miały szansę nadpisać
+ * ten kolor na sekcjach z ciemnym tłem.
+ *
+ * Bez @layer base ta reguła była POZA cascade layers, więc wygrywała nad
+ * KAŻDYM Tailwind utility (które żyją w @layer utilities). Efekt: text-white
+ * na h2 było ignorowane → nagłówek brand-primary na bg-brand-primary =
+ * niewidoczny. Dotyczyło "Mówią o nas", "Zarezerwuj swój apartament",
+ * "Sprawdź apartamenty" i podobnych dark sections.
+ */
+@layer base {
+  h1, h2, h3, h4 {
+    font-family: var(--font-heading), Georgia, serif;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    color: var(--color-brand-primary);
+  }
 }
 
 img { transition: opacity 0.3s ease; }
@@ -70,6 +91,27 @@ img { transition: opacity 0.3s ease; }
 *:focus-visible {
   outline: 2px solid var(--color-brand-accent);
   outline-offset: 2px;
+}
+
+/* Global :active click feedback — natychmiastowy visual cue że klik się
+   zarejestrował (PRZED rozpoczęciem nawigacji/fetch). User klika link
+   "Oferta", widzi przez 60-100ms że link "mignął" na 60% opacity → wie
+   że klik zaszedł. Bez tego klika w pustkę i czeka aż Next.js wyrenderuje
+   nową stronę (~300-800ms na SSR + hydration).
+
+   - `opacity: 0.6` zamiast 0.5 — wystarczająco czytelny feedback bez
+     zbytniego "przygaszania"
+   - transition 75ms — szybkie ale dostrzegalne dla oka
+   - Działa na <button>, <a>, oraz Next.js <Link> (renderowany jako <a>)
+   - `:not(:disabled)` na buttonie — disabled buttony NIE powinny mieć
+     active state (i tak nie reagują na klik)
+*/
+button, a {
+  transition: opacity 75ms ease-out;
+}
+button:active:not(:disabled),
+a:active {
+  opacity: 0.6;
 }
 
 /* Respekt dla preferencji a11y — motion library też to obsługuje, ale duplikujemy

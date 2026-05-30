@@ -18,6 +18,19 @@ const eslintConfig = [
       "out/**",
       "build/**",
       "next-env.d.ts",
+      // server.js to plik CommonJS dla Phusion Passenger (cPanel) —
+      // celowo używa `require()`, nie podlega regułom TS/ESM.
+      "server.js",
+      // Foldery deployment-only / archiwalne — trzymane do referencji,
+      // nie wchodzą do buildu i nie podlegają regułom ESLint:
+      //   _deploys/        — paczki ZIP gotowe do uploadu
+      //   _legacy-wordpress/ — kopie zrzutów z legacy Divi/WP
+      //   _uploads/        — surowe assety przed integracją
+      //   _recon/          — raporty audytu
+      "_deploys/**",
+      "_legacy-wordpress/**",
+      "_uploads/**",
+      "_recon/**",
     ],
   },
 ];

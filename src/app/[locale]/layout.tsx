@@ -40,14 +40,14 @@ const schemaTelephone = `+48-${CONTACT.phone.slice(3, 6)}-${CONTACT.phone.slice(
 
 // Self-hostowane fonty Google przez next/font — eliminuje CLS, dodatkowe DNS i FOIT.
 const inter = Inter({
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   weight: ["300", "400", "500", "600"],
   variable: "--font-body",
   display: "swap",
 });
 
 const playfair = Playfair_Display({
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-heading",
   display: "swap",

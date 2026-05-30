@@ -2,8 +2,10 @@
 
 import { useCallback, useMemo } from "react";
 import { DayPicker, type DateRange, type DayButtonProps } from "react-day-picker";
-import { pl } from "date-fns/locale";
+import { pl, enUS } from "date-fns/locale";
+import { useTranslations, useLocale } from "next-intl";
 import "react-day-picker/style.css";
+import { smartRangeSelect } from "../lib/date-range-helpers";
 
 interface AvailabilityCalendarProps {
   range: DateRange | undefined;
@@ -41,6 +43,11 @@ export function AvailabilityCalendar({
   numberOfMonths = 1,
   minNights = 1,
 }: AvailabilityCalendarProps) {
+  // Po Fazie 5D.1 #46 — dynamic locale: pl-PL → date-fns `pl`, en-GB → `enUS`.
+  const t = useTranslations("booking_widget");
+  const locale = useLocale();
+  const dayPickerLocale = locale === "en" ? enUS : pl;
+
   const disabledMatcher = useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -71,13 +78,18 @@ export function AvailabilityCalendar({
       <DayPicker
         mode="range"
         selected={range}
-        onSelect={onRangeChange}
+        // Smart 3-click range — gdy range już kompletny, trzeci klik
+        // zaczyna nowy zakres od tej daty (standard Booking.com/Airbnb).
+        // Patrz `lib/date-range-helpers.ts` po szczegóły.
+        onSelect={(newRange, selectedDate) =>
+          onRangeChange(smartRangeSelect(range, newRange, selectedDate))
+        }
         disabled={disabledMatcher}
         // Forces ranges to consist of enabled days only — selecting 4–6 when
         // 5 is blocked won't be allowed.
         excludeDisabled
         numberOfMonths={numberOfMonths}
-        locale={pl}
+        locale={dayPickerLocale}
         weekStartsOn={1}
         min={minNights}
         showOutsideDays={false}
@@ -86,7 +98,7 @@ export function AvailabilityCalendar({
       />
       {loading && (
         <p className="text-center text-xs text-neutral-400 mt-2">
-          Ładowanie kalendarza…
+          {t("calendar_loading")}
         </p>
       )}
 

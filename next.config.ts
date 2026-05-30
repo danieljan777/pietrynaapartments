@@ -1,12 +1,39 @@
 import type { NextConfig } from "next";
+import createNextIntlPlugin from "next-intl/plugin";
+
+/**
+ * next-intl plugin (Faza 2 #46): wczytuje messages per request przez
+ * `src/i18n/request.ts`. Plugin automatycznie integruje się z buildem
+ * Next.js — żadnej dodatkowej konfiguracji webpack nie potrzeba.
+ *
+ * Path-based routing: default PL bez prefiksu (`/`), EN z prefiksem (`/en/`).
+ * Konfiguracja locales w `src/i18n/routing.ts`, middleware w `middleware.ts`.
+ */
+const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const nextConfig: NextConfig = {
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "**.hostify.com" },
       { protocol: "https", hostname: "go.hostify.pl" },
+      // Miniaturki YouTube — używane przez ApartmentVideo (lazy-load embed).
+      { protocol: "https", hostname: "i.ytimg.com" },
     ],
+    /**
+     * Formaty wyjściowe Next.js Image — preferowany AVIF (~30% mniejszy
+     * niż WebP przy podobnej jakości), z fallbackiem do WebP dla starszych
+     * przeglądarek (Safari < 16). Klient automatycznie dostaje najlepszy
+     * format który jego przeglądarka wspiera (negocjacja Accept header).
+     */
+    formats: ["image/avif", "image/webp"],
+    /**
+     * Pozwolone wartości `quality` w komponencie Image. Next.js 15 wymaga
+     * deklaracji wszystkich wartości używanych w aplikacji. 75 = default
+     * (drobne thumbnaile), 85 = wysoka jakość (galeria apartamentu),
+     * 95 = bardzo wysoka (główne zdjęcia hero, lightbox).
+     */
+    qualities: [75, 85, 95],
   },
 };
 
-export default nextConfig;
+export default withNextIntl(nextConfig);

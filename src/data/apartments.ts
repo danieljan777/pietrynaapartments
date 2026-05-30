@@ -4,18 +4,22 @@
  *
  * W normalnym trybie pracy lib/hostify.ts pobiera dane z Hostify API automatycznie.
  *
- * WAŻNE: nazwy listingów w Hostify powinny brzmieć "Apartament 1" i "Apartament 2"
- * żeby slugify() wygenerował pasujące URL-e (/apartament-1, /apartament-2).
+ * WAŻNE: nazwy listingów w Hostify mogą być dowolne — display name jest
+ * nadpisywane przez `SLUG_TO_NAME` w `lib/hostify.ts` na "Apartament 1A"
+ * i "Apartament 1B". Slugi URL (`/apartament-1`, `/apartament-2`) pochodzą
+ * z mapy `HOSTIFY_ID_TO_SLUG` po ID listingu, a nie ze slugify nazwy.
  */
 
-import type { Listing } from "@/lib/hostify";
+import type { Listing } from "../lib/hostify";
 
-const PIETRYNA_COORDS = { lat: 51.7592, lng: 19.456 };
+// Współrzędne ul. Piotrkowska 103/105, Łódź — z OpenStreetMap (Nominatim).
+// Spójne z `CONTACT.geo` w `data/contact.ts` (jedno miejsce zmiany).
+const PIETRYNA_COORDS = { lat: 51.7647774, lng: 19.4562340 };
 
 export const apartments: Listing[] = [
   {
     id: "apartament-1",
-    name: "Apartament 1 — z sauną i jacuzzi",
+    name: "Apartament 1A — z sauną i jacuzzi",
     slug: "apartament-1",
     shortDescription:
       "Luksusowy apartament 100 m² z prywatną sauną i jacuzzi w sercu Piotrkowskiej.",
@@ -31,7 +35,7 @@ export const apartments: Listing[] = [
     address: {
       street: "ul. Piotrkowska 103/105",
       city: "Łódź",
-      zip: "90-004",
+      zip: "90-425",
       lat: PIETRYNA_COORDS.lat,
       lng: PIETRYNA_COORDS.lng,
     },
@@ -59,6 +63,14 @@ export const apartments: Listing[] = [
     guestsIncluded: 2,
     bedrooms: 2,
     bathrooms: 1,
+    area: 100,
+    youtubeId: "HCme9R_zIgU",
+    coverImage: "/images/apartment-1/cover.webp",
+    // Rating i reviewsCount celowo pominięte — pokażą się dopiero gdy
+    // Hostify zwróci prawdziwe opinie. Jeśli chcesz na siłę pokazać
+    // gwiazdkę przed pierwszymi reviews, dodaj tu (UWAGA: etyka):
+    //   rating: 5.0,
+    //   reviewsCount: undefined,
     basePrice: 650,
     cleaningFee: 150,
     extraPersonFee: 80,
@@ -66,7 +78,7 @@ export const apartments: Listing[] = [
   },
   {
     id: "apartament-2",
-    name: "Apartament 2 — przy Piotrkowskiej",
+    name: "Apartament 1B — przy Piotrkowskiej",
     slug: "apartament-2",
     shortDescription:
       "Stylowy apartament 100 m² przy najsłynniejszej ulicy Łodzi.",
@@ -81,7 +93,7 @@ export const apartments: Listing[] = [
     address: {
       street: "ul. Piotrkowska 103/105",
       city: "Łódź",
-      zip: "90-004",
+      zip: "90-425",
       lat: PIETRYNA_COORDS.lat,
       lng: PIETRYNA_COORDS.lng,
     },
@@ -107,6 +119,9 @@ export const apartments: Listing[] = [
     guestsIncluded: 2,
     bedrooms: 2,
     bathrooms: 1,
+    area: 100,
+    youtubeId: "CD7MGgpgfdg",
+    coverImage: "/images/apartment-2/cover.webp",
     basePrice: 550,
     cleaningFee: 150,
     extraPersonFee: 80,

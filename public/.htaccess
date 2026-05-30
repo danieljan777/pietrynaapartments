@@ -1,26 +1,33 @@
-# Pietryna Apartments — Apache config dla statycznego exportu Next.js
-# Umieść zawartość folderu `out/` w głównym katalogu domeny (public_html/).
+# Pietryna Apartments — opcjonalna konfiguracja Apache
+#
+# UWAGA: Aplikacja działa w trybie SSR (Phusion Passenger + `server.js`),
+# zatem żądania trafiają wprost do Node.js — Apache zwykle ich nie obsługuje.
+# Ten plik jest zostawiony jako rezerwa dla scenariuszy:
+#   - awaryjne uruchomienie strony w trybie statycznego exportu (`next export`),
+#   - serwowanie wyłącznie zasobów statycznych z `out/` lub `public/`.
+#
+# Jeśli pracujesz w pełnym trybie SSR i NIE używasz Apache do reszty stosu,
+# ten plik można bez konsekwencji usunąć.
 
-# Niestandardowa strona 404
+# Niestandardowa strona 404 dla scenariusza statycznego.
 ErrorDocument 404 /404.html
 
-# Zezwól na dostęp do _next/static (JS/CSS chunki)
+# Bez przeciążania – jeśli plik istnieje, serwuj go bezpośrednio.
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
 
-  # Bez przeciążania – jeśli plik istnieje, serwuj go bezpośrednio
   RewriteCond %{REQUEST_FILENAME} -f
   RewriteRule ^ - [L]
 
-  # Jeśli katalog istnieje, serwuj index.html wewnątrz niego
+  # Jeśli katalog istnieje, serwuj index.html wewnątrz niego.
   RewriteCond %{REQUEST_FILENAME} -d
   RewriteRule ^ - [L]
 </IfModule>
 
-# Nagłówki cache dla statycznych assetów
+# Nagłówki cache dla statycznych zasobów (przydatne, gdyby Apache je serwował).
 <IfModule mod_headers.c>
-  <FilesMatch "\.(js|css|woff2?|svg|ico|png|jpg|webp)$">
+  <FilesMatch "\.(js|css|woff2?|svg|ico|png|jpg|webp|avif)$">
     Header set Cache-Control "public, max-age=31536000, immutable"
   </FilesMatch>
   <FilesMatch "\.(html|txt|xml)$">

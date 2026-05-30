@@ -34,9 +34,47 @@ yarn-error.log*
 .env*
 !.env*.example
 
+# SQLite — lokalna baza danych (webhook_events i przyszłe tabele)
+/data/
+
 # vercel
 .vercel
 
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local-only working folders — NIE commitujemy + NIE deployujemy
+# .claude/ — narzędzia Claude Code (skills, prompts, etc.)
+# _deploys/ — lokalne logi/snapshoty deployów (poprzednie rsync outputs)
+# _legacy-wordpress/ — backup starego WP przed migracją na Next.js
+# _uploads/ — lokalne uploaded files (test assets, draft images, etc.)
+# docs/conversations/ — historia sesji z Claude (zbyt duże dla repo)
+.claude/
+_deploys/
+_legacy-wordpress/
+_uploads/
+docs/conversations/
+
+# Local working files — NIE deploy (artefakty z lokalnego dev'a)
+# *.zip — backupy snapshotów lokalnych (np. pietryna-2026-05-02-*.zip)
+# stderr.log — log z lokalnych runtime'ów (debug)
+# tmp/ — lokalny tmp Next.js / Passenger trigger (NA vh.pl jest osobny tmp/)
+# zip-readme.txt — opis lokalnych zipów
+*.zip
+stderr.log
+zip-readme.txt
+/tmp/
+
+# Root-level duplicaty plików Next.js (artefakty z nieudanego move)
+# Te są w src/app/ — w rootcie są niepotrzebne (Next.js App Router ich nie czyta)
+# Jeśli kiedyś byłyby OK w rootcie, usuń te 4 linie z gitignore
+/favicon.ico
+/globals.css
+/robots.ts
+/sitemap.ts
+
+# vh.pl Passenger config — auto-generowany przez CloudLinux cPanel, NIE commitujemy.
+# git reset --hard bez tego NADPISAŁBY krytyczny plik → Passenger fail → 500.
+# Analogicznie do chillinlodz .gitignore (lekcja z 2026-05-26).
+/.htaccess

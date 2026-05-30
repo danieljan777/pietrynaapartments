@@ -40,4 +40,4 @@ sekcja 12 — roadmapa M1–M8 (Hostify, płatności, formularz, i18n, SEO, blog
 
 ## Kontakt
 
-biuro@pietrynaapartments.pl · +48 668 717 211 · ul. Piotrkowska 103/105, 90-004 Łódź
+biuro@pietrynaapartments.pl · +48 539 997 995 · ul. Piotrkowska 103/105, 90-425 Łódź

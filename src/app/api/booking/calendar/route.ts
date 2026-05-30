@@ -6,7 +6,7 @@
  */
 
 import { NextResponse } from "next/server";
-import { getCalendar } from "@/lib/hostify";
+import { getCalendar } from "../../../../lib/hostify";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
