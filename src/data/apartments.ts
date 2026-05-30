@@ -98,11 +98,11 @@ export const apartments: Listing[] = [
       lng: PIETRYNA_COORDS.lng,
     },
     images: [
-      { url: "/images/apartment-2/salon.jpg",        caption: "Salon" },
-      { url: "/images/apartment-2/sypialnia.jpg",    caption: "Sypialnia" },
+      { url: "/images/apartment-2/salon.webp",        caption: "Salon" },
+      { url: "/images/apartment-2/sypialnia.webp",    caption: "Sypialnia" },
       { url: "/images/apartment-2/jacuzzi.webp",     caption: "Jacuzzi" },
       { url: "/images/apartment-2/pokoj-aneks.webp", caption: "Pokój z aneksem kuchennym" },
-      { url: "/images/apartment-2/widok.jpg",        caption: "Widok z balkonu" },
+      { url: "/images/apartment-2/widok.webp",        caption: "Widok z balkonu" },
     ],
     amenities: [
       "Wi-Fi",
