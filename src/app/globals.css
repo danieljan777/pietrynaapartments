@@ -83,6 +83,19 @@ body {
 
 img { transition: opacity 0.3s ease; }
 
+/* Cookie banner — wjeżdża z dołu ekranu. Gdy element pojawia się w DOM
+   (po hydration ~2400ms), startuje poniżej viewportu (translateY 100%),
+   więc Chrome NIE liczy go jako LCP candidate w momencie renderowania.
+   Po animacji (0.5s) jest w pełni widoczny. Na prefers-reduced-motion:
+   animacja trwa 0.01ms (globalna reguła poniżej) — efekt wizualny natychmiastowy. */
+@keyframes cookie-slide-up {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+.cookie-slide-up {
+  animation: cookie-slide-up 0.5s ease-out both;
+}
+
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-track { background: var(--color-neutral-100); }
 ::-webkit-scrollbar-thumb { background: var(--color-neutral-300); border-radius: 3px; }

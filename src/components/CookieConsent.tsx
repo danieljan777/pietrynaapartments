@@ -101,7 +101,7 @@ export function CookieConsent() {
       aria-modal="false"
       aria-labelledby={headingId}
       aria-describedby={descId}
-      className="fixed inset-x-0 bottom-0 z-[90] border-t border-brand-border bg-white shadow-2xl"
+      className="cookie-slide-up fixed inset-x-0 bottom-0 z-[90] border-t border-brand-border bg-white shadow-2xl"
     >
       <div className="mx-auto max-w-7xl px-6 py-5 lg:px-8 lg:py-6">
         {!showCustomize ? (
