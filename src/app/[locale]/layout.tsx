@@ -217,12 +217,10 @@ export default async function LocaleLayout({
       <head>
         {/*
           Preconnect — Krok 11 audytu SEO.
-          Otwiera TLS handshake i DNS lookup z wyprzedzeniem dla 3rd-party
-          assets ładowanych później (YouTube video preview, Hostify API
-          calls, Google Maps tiles). LCP zysk ~100-300ms na slow 3G.
+          Tylko dla 3rd-party assets faktycznie ładowanych przez przeglądarkę
+          w early paint. Usunięto i.ytimg.com (lazy YouTube) i api-rms.hostify.com
+          (server-side only API) — PSI flagował je jako "unused preconnects".
         */}
-        <link rel="preconnect" href="https://i.ytimg.com" crossOrigin="anonymous" />
-        <link rel="preconnect" href="https://api-rms.hostify.com" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://maps.googleapis.com" />
         <link rel="dns-prefetch" href="https://www.google-analytics.com" />
 

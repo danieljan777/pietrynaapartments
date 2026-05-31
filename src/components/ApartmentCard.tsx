@@ -50,7 +50,7 @@ export function ApartmentCard({ apartment, linkParams }: ApartmentCardProps) {
           }
           alt={apartment.name}
           fill
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 50vw"
+          sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 640px"
           // Cover apartamentu na karcie home — wizytówka klienta. Quality 85
           // (zamiast default 75) daje wyraźnie ostrzejszy obraz przy ~15%
           // większej wadze. AVIF z Next.js zminimalizuje koszt.

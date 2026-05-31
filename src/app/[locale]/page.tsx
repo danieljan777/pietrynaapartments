@@ -99,7 +99,6 @@ export default async function HomePage({ params }: PageProps) {
         rel="preload"
         as="image"
         href="/images/hero.webp"
-        fetchPriority="high"
       />
 
       {/* Hero + interaktywne wyszukiwanie (Faza 2 wyszukiwarki).

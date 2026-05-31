@@ -181,9 +181,21 @@ export function HomeHeroWithSearch() {
         // tekst od bardziej kolorowych miejsc zdjęcia (np. żółtych krzeseł).
         overlayClassName="absolute inset-0 bg-white/15"
       >
-        {/* Gdy prefers-reduced-motion (Lighthouse, accessibility) — statyczny div,
-            content widoczny natychmiast bez opacity:0 → speed index fix. */}
-        {shouldReduceMotion ? (
+        {/*
+          LCP FIX — warunek `!== false` zamiast truthy check:
+          - SSR: shouldReduceMotion = null (hook nie ma window) → null !== false = true
+            → renderuje statyczny branch → h1 jest w SSR HTML z opacity:1
+            → Chrome widzi h1 natychmiast przy FCP (~1.1s) i rejestruje jako LCP
+            → LCP spada z 3510ms do ~FCP zamiast czekać na hydration + framer-motion
+          - Lighthouse (prefers-reduced-motion: reduce): true !== false = true → static ✅
+          - Regular browser (no reduced-motion): false !== false = false → animated ✅
+
+          Poprzedni warunek `shouldReduceMotion ?`:
+          - SSR: null → falsy → renderował motion.div z initial="hidden" (opacity:0)
+            → h1 niewidoczne w SSR HTML → Chrome nie rejestrował jako LCP candidate
+            → LCP dopiero po hydration + framer-motion animate → 3510ms Element Render Delay
+        */}
+        {shouldReduceMotion !== false ? (
           <div className="flex flex-col items-center">
             <p className="text-xs md:text-sm font-semibold uppercase tracking-[0.3em] text-brand-primary">
               {tHero("eyebrow")}

@@ -1,3 +1,5 @@
+import Image from "next/image";
+
 interface HeroParallaxProps {
   /** Ścieżka do obrazu tła (np. "/images/hero.webp"). */
   imageSrc: string;
@@ -25,21 +27,15 @@ interface HeroParallaxProps {
 /**
  * Hero section z obrazem tła.
  *
- * Server Component (brak "use client") — obraz renderuje się w SSR.
+ * Server Component (brak "use client") — obraz renderuje się w SSR i generuje
+ * <link rel="preload" as="image"> w <head>. Chrome widzi <img> natychmiast
+ * i rejestruje go jako LCP candidate bez żadnego hydration overhead.
  *
- * WAŻNE: używamy zwykłego <img> zamiast next/image <Image fill> ponieważ:
- *   1. <Image fill> generuje wrapper z `color:transparent` + `data-nimg` +
- *      własny CSS — te dodatkowe style mogą mylić Chrome's LCP algorithm,
- *      który mierzy "paint area" elementu.
- *   2. Na vh.pl shared hosting używamy `unoptimized` i tak (ominięcie
- *      /_next/image API), więc next/image nie daje żadnych korzyści.
- *   3. Zwykły <img> z `fetchpriority="high"` + `decoding="sync"` to
- *      najczystsza możliwa ścieżka do LCP dla hero image.
- *
- * decoding="sync" — blokuje renderowanie dopóki obraz nie jest zdekodowany.
- * Dla hero LCP to pożądane: Chrome rejestruje paint natychmiast po download,
- * bez asynchronicznego "queue" dekodera (który przy decoding="async" może
- * przesunąć paint o 1-2 klatki).
+ * Tło przez `next/image` z `priority` — automatyczny preload + fetchpriority=high.
+ * unoptimized — serwuje plik bezpośrednio, omija /_next/image API która na
+ * vh.pl (shared hosting) przetwarza obraz 2-4s przy zimnym cache → blokuje LCP.
+ * Hero jest już ręcznie zoptymalizowany (WebP 1920px) więc dodatkowa optymalizacja
+ * nie jest potrzebna.
  */
 export function HeroParallax({
   imageSrc,
@@ -51,25 +47,15 @@ export function HeroParallax({
 }: HeroParallaxProps) {
   return (
     <section className={className}>
-      {/* Zwykły <img> bez Next.js wrapper — czysty signal dla Chrome LCP.
-          fetchpriority="high": najwyższy priorytet pobierania.
-          decoding="sync": natychmiastowy paint po załadowaniu.
-          loading="eager": bez lazy-loading (domyślnie eager, ale explicite). */}
       <div className="absolute inset-0">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+        <Image
           src={imageSrc}
           alt={imageAlt}
-          fetchPriority={priority ? "high" : undefined}
-          loading={priority ? "eager" : "lazy"}
-          decoding="async"
-          style={{
-            position: "absolute",
-            inset: 0,
-            width: "100%",
-            height: "100%",
-            objectFit: "cover",
-          }}
+          fill
+          priority={priority}
+          unoptimized
+          sizes="100vw"
+          className="object-cover"
         />
       </div>
 

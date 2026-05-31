@@ -31,10 +31,11 @@ export async function Footer() {
               width={1817}
               height={761}
               // Logo 2.388:1, h-12 = 48px wysokości × 2.388 ≈ 115px szerokości.
-              // sizes 130px z marginesem na DPR=2 (retina → 260px potrzebne).
+              // sizes: w4 kolumny grid footer (md:col-span-1 w max-w-7xl) ≈ 200px
+              // na desktop. Na mobile full width ale logo w-auto = naturalny rozmiar.
               // quality 85 dla cienkich linii w logo (default 75 pikselizuje tekst).
               // 85 jest w `images.qualities` whitelist (Next.js 15 wymaga).
-              sizes="130px"
+              sizes="(max-width: 768px) 150px, 200px"
               quality={85}
               className="h-12 w-auto mb-4"
             />
