@@ -50,7 +50,14 @@ export function ApartmentCard({ apartment, linkParams }: ApartmentCardProps) {
           }
           alt={apartment.name}
           fill
-          sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 640px"
+          // IMAGE DELIVERY FIX (FAZA 9): PSI zgłaszał serwowanie wariantu 750px
+          // dla slotu 634×422 (-15.6 KiB). Realna szerokość karty:
+          //   - mobile (1 kolumna): ~viewport − padding ≈ 88vw
+          //   - desktop md+ (2 kolumny w max-w-7xl): (1280 − 48 − 32)/2 ≈ 600px
+          // Zmniejszamy największy hint z 640px → 600px i mobile ze 100vw → 88vw,
+          // żeby Next.js dobrał wariant 640w zamiast 750w. Slot 634px pokryty
+          // ostro przy DPR=1; dla karty-miniatury DPR=2 jest akceptowalny.
+          sizes="(max-width: 768px) 88vw, (max-width: 1280px) 600px, 600px"
           // Cover apartamentu na karcie home — wizytówka klienta. Quality 85
           // (zamiast default 75) daje wyraźnie ostrzejszy obraz przy ~15%
           // większej wadze. AVIF z Next.js zminimalizuje koszt.

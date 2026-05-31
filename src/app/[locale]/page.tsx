@@ -5,6 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { ApartmentCard } from "../../components/ApartmentCard";
 import { AutoplayVideo } from "../../components/AutoplayVideo";
 import { CoUNasZnajdziesz } from "../../components/CoUNasZnajdziesz";
+import { HomeHero } from "../../components/HomeHero";
 import { HomeHeroWithSearch } from "../../components/HomeHeroWithSearch";
 import { MowiaONas } from "../../components/MowiaONas";
 import { RevealOnScroll } from "../../components/RevealOnScroll";
@@ -91,19 +92,18 @@ export default async function HomePage({ params }: PageProps) {
 
   return (
     <>
-      {/* Preload hero image — najwcześniejszy możliwy hint dla przeglądarki.
-          unoptimized w HeroParallax → URL = /images/hero.webp (direct static file).
-          fetchpriority="high" + as="image" = browser loads BEFORE parsing JS/CSS. */}
-      {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-      <link
-        rel="preload"
-        as="image"
-        href="/images/hero.webp"
-      />
+      {/*
+        Hero — POWŁOKA STATYCZNA (Server Component, FAZA 9).
+        HeroParallax + h1 + duch renderują się jako czysty SSR HTML i malują
+        się przy FCP, BEZ czekania na hydratację JS. Zdjęcie tła (element LCP)
+        ma fetchpriority=high (FAZA 6) i własny <link rel=preload> generowany
+        przez next/image `priority` — ręczny preload był duplikatem, usunięty.
+        Animacja eyebrow/buttons jest w cienkim kliencie HeroIntroAnimation.
+      */}
+      <HomeHero locale={locale} />
 
-      {/* Hero + interaktywne wyszukiwanie (Faza 2 wyszukiwarki).
-          Komponent zawiera HeroParallax, SearchBar i — gdy klient wyszuka
-          — sekcję wyników inline. Reszta strony niżej zostaje bez zmian. */}
+      {/* Sekcja "Sprawdź dostępność" — interaktywna wyszukiwarka (klient).
+          Poniżej folda, więc jej hydratacja nie wpływa na LCP. */}
       <HomeHeroWithSearch />
 
       {/* Trust badges */}
