@@ -81,7 +81,21 @@ body {
   }
 }
 
-img { transition: opacity 0.3s ease; }
+/*
+ * CLS / LCP FIX (Core Web Vitals):
+ * Poprzednia globalna reguła `img { transition: opacity 0.3s ease; }`
+ * powodowała, że KAŻDY obraz (w tym Next.js Image z `style="color:transparent"`)
+ * "wfade'owywał" się przez 0.3s. Na stopce opóźniało to paint elementu LCP
+ * (akapit opisu) → render delay 1330ms i niestabilny layout.
+ *
+ * Rozwiązanie: NIE animujemy opacity na obrazach, które Next.js renderuje
+ * z `color:transparent` (to jego mechanizm placeholder/onload). Zostawiamy
+ * delikatne przejście tylko dla zwykłych <img> (np. galerie z hoverem),
+ * ale wykluczamy te z color:transparent, żeby paint był natychmiastowy.
+ */
+img:not([style*="color:transparent"]) {
+  transition: opacity 0.3s ease;
+}
 
 /* Cookie banner — wjeżdża z dołu ekranu. Gdy element pojawia się w DOM
    (po hydration ~2400ms), startuje poniżej viewportu (translateY 100%),

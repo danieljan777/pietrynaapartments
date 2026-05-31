@@ -162,29 +162,44 @@ export function Header({ user = null }: HeaderProps) {
           className="flex items-center gap-3"
           aria-label="Pietryna Apartments"
         >
-          <Image
-            src="/images/logo.webp"
-            alt="Pietryna Apartments"
-            width={1817}
-            height={761}
-            priority
-            // Logo ma proporcje 2.388:1 (1817×761). Przy `h-12` renderowane
-            // jako 115px szerokości, przy `h-14` jako 134px. Wartości sizes
-            // celowo z marginesem (130/150px zamiast 115/134) żeby Next.js
-            // pobrał wystarczająco duży wariant dla DPR=2 (retina):
-            //   - mobile retina: 130 × 2 = 260px ≥ potrzebne 230px ✓
-            //   - desktop retina: 150 × 2 = 300px ≥ potrzebne 268px ✓
-            //   - mobile high-DPR (DPR=3): 130 × 3 = 390px ≥ 344px ✓
-            //
-            // Quality 85 zamiast default 75 — logo zawiera tekst i cienkie
-            // linie, agresywna kompresja je pikselizuje. 85 to high-quality
-            // preset z `images.qualities` w next.config.ts (Next.js 15
-            // wymaga whitelist'y wartości quality — używamy 85 zamiast 90
-            // żeby uniknąć dodawania nowej wartości do listy).
-            sizes="(max-width: 768px) 130px, 150px"
-            quality={85}
-            className="h-12 md:h-14 w-auto"
-          />
+          {/*
+            CLS FIX (Core Web Vitals): logo w Headerze dawało CLS 0.4.
+            Przyczyna: `w-auto` NIE rezerwuje szerokości — dopóki obraz się
+            nie załaduje (~1330ms), przeglądarka liczy 0px szerokości. Po
+            doładowaniu header rozpychał się w bok i reflow'ował CAŁĄ stronę
+            w dół → CLS 0.4. PSI raportowało to jako przesunięcie `<footer>`,
+            bo to jego pozycję reflow Headera przesuwał najmocniej, a opóźniony
+            paint stopki (po reflow) Lighthouse zliczał jako LCP (render delay
+            1330ms na akapicie opisu w stopce). Jeden root cause = CLS + LCP.
+
+            Rozwiązanie: stały kontener (proporcje logo 2.388:1):
+              - mobile  h-12 (48px) → 48 × 2.388 ≈ 115px → w-[115px]
+              - desktop h-14 (56px) → 56 × 2.388 ≈ 134px → md:w-[134px]
+            Box rezerwuje miejsce ZANIM obraz się załaduje → layout stabilny,
+            zero reflow, CLS 0. Logo jest above-the-fold → `priority` zostaje
+            (eager load + fetchpriority=high), choć nie jest elementem LCP.
+            `fill` + object-contain object-left wypełnia box zachowując
+            proporcje i lewe wyrównanie wewnątrz flex-linku.
+          */}
+          <div className="relative h-12 w-[115px] md:h-14 md:w-[134px]">
+            <Image
+              src="/images/logo.webp"
+              alt="Pietryna Apartments"
+              fill
+              priority
+              // sizes z marginesem (130/150px zamiast 115/134) żeby Next.js
+              // pobrał wystarczająco duży wariant dla DPR=2 (retina):
+              //   - mobile retina:  130 × 2 = 260px ≥ potrzebne 230px ✓
+              //   - desktop retina: 150 × 2 = 300px ≥ potrzebne 268px ✓
+              //   - mobile high-DPR (DPR=3): 130 × 3 = 390px ≥ 344px ✓
+              sizes="(max-width: 768px) 130px, 150px"
+              // Quality 85 zamiast default 75 — logo zawiera tekst i cienkie
+              // linie, agresywna kompresja je pikselizuje. 85 jest na liście
+              // `images.qualities` w next.config.ts (Next.js 15 wymaga whitelist).
+              quality={85}
+              className="object-contain object-left"
+            />
+          </div>
         </Link>
 
         <ul className="hidden md:flex md:items-center md:gap-6 lg:gap-8 list-none m-0 p-0">

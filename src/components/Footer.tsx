@@ -25,20 +25,33 @@ export async function Footer() {
         <div className="grid grid-cols-1 gap-12 md:grid-cols-4">
           {/* Brand */}
           <div className="md:col-span-1">
-            <Image
-              src="/images/logo.webp"
-              alt="Pietryna Apartments"
-              width={1817}
-              height={761}
-              // Logo 2.388:1, h-12 = 48px wysokości × 2.388 ≈ 115px szerokości.
-              // sizes: w4 kolumny grid footer (md:col-span-1 w max-w-7xl) ≈ 200px
-              // na desktop. Na mobile full width ale logo w-auto = naturalny rozmiar.
-              // quality 85 dla cienkich linii w logo (default 75 pikselizuje tekst).
-              // 85 jest w `images.qualities` whitelist (Next.js 15 wymaga).
-              sizes="(max-width: 768px) 150px, 200px"
-              quality={85}
-              className="h-12 w-auto mb-4"
-            />
+            {/*
+              CLS FIX (Core Web Vitals): logo w stopce dawało CLS 0.4.
+              Przyczyna: bez `priority` Next.js renderował `loading="lazy"`,
+              a `w-auto` nie rezerwował szerokości — przy doładowaniu obrazu
+              footer reflow'ował i spychał akapit opisu w dół.
+
+              Rozwiązanie: stały kontener 115×48px (proporcje logo 2.388:1:
+              48 × 2.388 ≈ 115). Box rezerwuje miejsce ZANIM obraz się załaduje,
+              więc layout jest stabilny niezależnie od momentu doładowania.
+              Logo to NIE jest LCP (jest w stopce, poza viewportem startowym),
+              więc `loading="lazy"` zostaje — oszczędza transfer. Liczy się
+              tylko zarezerwowane miejsce, które teraz mamy.
+            */}
+            <div className="relative mb-4 h-12 w-[115px]">
+              <Image
+                src="/images/logo.webp"
+                alt="Pietryna Apartments"
+                fill
+                // sizes ~115px (logo w stopce). DPR=2 → 230px, DPR=3 → 345px;
+                // Next.js dobierze wariant z srcSet (96w/128w/256w).
+                sizes="115px"
+                // quality 85 dla cienkich linii w logo (default 75 pikselizuje
+                // tekst). 85 jest w `images.qualities` whitelist (Next.js 15).
+                quality={85}
+                className="object-contain object-left"
+              />
+            </div>
             <p className="text-sm text-neutral-500 leading-relaxed">
               {t("description")}
             </p>
