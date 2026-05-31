@@ -13,26 +13,28 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const nextConfig: NextConfig = {
   /**
-   * HTTP Link header preload dla hero.webp (FAZA 14, 2026-05-31).
+   * optimizeCss (FAZA 13, 2026-05-31) — inline krytycznego CSS przez `critters`.
    *
-   * Problem: <link rel="preload" href="/images/hero.webp"> wstawiany przez
-   * Next.js App Router ląduje na pozycji #21 w <head> (po CSS i 15 skryptach).
-   * Przeglądarka odkrywa go dopiero po przeskanowaniu całego bloku → Resource
-   * Load Delay 430ms mimo fetchpriority=high na <img>.
+   * ROOT CAUSE który to adresuje: po FAZIE 11 element LCP (logo) maluje się w SSR,
+   * ale jego render delay SKACZE 1050↔1960ms. To NIE pobieranie (fetchpriority
+   * działa) — paint jest GATOWANY przez render-blocking CSS (~190-410ms, 2 pliki
+   * <link rel=stylesheet> w <head> blokują pierwszy paint). Dopóki CSS się nie
+   * pobierze i sparsuje, przeglądarka nic nie maluje → FCP i render delay logo
+   * czekają. `optimizeCss` każe Next.js wstrzyknąć krytyczny CSS INLINE w <head>
+   * (przez critters), a resztę załadować nieblokująco → paint nie czeka na CSS.
    *
-   * Rozwiązanie: HTTP Link header wysyłany PRZED HTML (w response headers).
-   * Przeglądarka (i proxy/CDN) może zainicjować pobieranie hero.webp jeszcze
-   * w trakcie TCP handshake → Resource Load Delay spada do ~0ms.
-   * Działa tylko dla strony głównej (/) i /en/.
+   * WYMAGA paczki `critters` — Next 15.5.15 robi `require('critters')` BEZ
+   * try/catch (node_modules/next/dist/server/post-process.js:24). Bez niej build
+   * HARD-CRASHUJE. Dlatego deploy MUSI najpierw: `npm i -D critters`.
+   *
+   * RYZYKO (dlatego wdrażane OSOBNO od FAZY 12, NIEzweryfikowane lokalnie —
+   * critters nieobecny w sandboxie + next build killowany): critters bywa
+   * kapryśny z Tailwind v4 (może błędnie uznać część CSS za nieużywaną i ją
+   * pominąć w inline → FOUC / zniknięcie stylów na produkcji). PO DEPLOYU
+   * KONIECZNIE obejrzeć stronę wizualnie (czy style są kompletne, brak migotania).
+   *
+   * ROLLBACK gdyby style się sypały: usunąć tę linię `experimental` → deploy.
    */
-  async headers() {
-    const preload =
-      "</images/hero.webp>; rel=preload; as=image; fetchpriority=high";
-    return [
-      { source: "/", headers: [{ key: "Link", value: preload }] },
-      { source: "/en", headers: [{ key: "Link", value: preload }] },
-    ];
-  },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "**.hostify.com" },
