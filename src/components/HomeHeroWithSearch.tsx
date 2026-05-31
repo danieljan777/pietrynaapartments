@@ -110,15 +110,14 @@ export function HomeHeroWithSearch() {
     if (!el) return;
 
     const eyebrow = el.querySelector<HTMLElement>('[data-hero="eyebrow"]');
-    const ghost = el.querySelector<HTMLElement>('[data-hero="ghost"]');
     const buttons = el.querySelector<HTMLElement>('[data-hero="buttons"]');
 
     // Elementy drugorzędne: ukryj przed pierwszym paintem (fade-up).
-    // h1 CELOWO pominięte — nie ruszamy elementu LCP (patrz komentarz wyżej).
+    // h1 ORAZ ghost ("Przyjemność.") CELOWO pominięte — oba to wielki napis
+    // 5xl-8xl i Lighthouse wybiera któryś z nich jako element LCP. Żaden nie
+    // może się ruszać (patrz komentarz wyżej). Animujemy tylko eyebrow/buttons.
     if (eyebrow)
       Object.assign(eyebrow.style, { opacity: "0", transform: "translateY(24px)" });
-    if (ghost)
-      Object.assign(ghost.style, { opacity: "0", transform: "translateY(24px)" });
     if (buttons)
       Object.assign(buttons.style, { opacity: "0", transform: "translateY(24px)" });
   }, [shouldReduceMotion, scope]);
@@ -126,10 +125,11 @@ export function HomeHeroWithSearch() {
   /**
    * LCP FIX — KROK 2: Uruchom stagger animacje po mountcie.
    *
-   * h1 CELOWO POMINIĘTE — to element LCP, nie wolno go ruszać (patrz komentarz
-   * przy KROKU 1). h1 zostaje statyczne w pozycji SSR od pierwszej klatki.
-   * Animują się TYLKO elementy drugorzędne: eyebrow → ghost → buttons
-   * (stagger co 0.18s). Slot po h1 usunięty z kaskady — delaye dociśnięte.
+   * h1 ORAZ ghost ("Przyjemność.") CELOWO POMINIĘTE — oba są wielkim napisem
+   * 5xl-8xl i Lighthouse wybiera jeden z nich jako element LCP. Żaden nie może
+   * się ruszać (patrz komentarz przy KROKU 1). Oba zostają statyczne w pozycji
+   * SSR od pierwszej klatki (h1: opacity:1, ghost: opacity:0.3). Animują się
+   * TYLKO eyebrow → buttons (stagger co 0.18s).
    */
   useEffect(() => {
     if (shouldReduceMotion !== false) return;
@@ -144,14 +144,9 @@ export function HomeHeroWithSearch() {
       { duration: 0.7, delay: delay0, ease }
     );
     animate(
-      '[data-hero="ghost"]',
-      { opacity: 0.3, y: 0 },
-      { duration: 0.9, delay: delay0 + s, ease }
-    );
-    animate(
       '[data-hero="buttons"]',
       { opacity: 1, y: 0 },
-      { duration: 0.7, delay: delay0 + s * 2, ease }
+      { duration: 0.7, delay: delay0 + s, ease }
     );
   }, [shouldReduceMotion, animate]);
 
@@ -235,16 +230,20 @@ export function HomeHeroWithSearch() {
           </p>
 
           {/*
-            h1 — LCP element.
-            Brak opacity animation. Zawsze opacity:1 w SSR i po hydratacji.
-            useLayoutEffect dodaje tylko transform:translateY(24px) przed paintem.
-            useEffect animuje y: 24→0 bez zmiany opacity.
-            Chrome rejestruje LCP przy FCP (~1.1s) zamiast ~3420ms.
+            h1 — kandydat na element LCP. CAŁKOWICIE statyczny: zero transform,
+            zero opacity animation. Zawsze opacity:1 od SSR. useLayoutEffect i
+            useEffect NIE dotykają h1. Chrome rejestruje LCP przy FCP (~1.1s).
           */}
           <h1 className="mt-8 md:mt-10 text-5xl md:text-7xl lg:text-8xl font-light text-brand-primary tracking-tight leading-[1.05] font-[family-name:var(--font-heading)]">
             {tHero("title_main")}
           </h1>
 
+          {/*
+            Duch "Przyjemność." — DRUGI kandydat na element LCP (ten sam rozmiar
+            5xl-8xl co h1). Też CAŁKOWICIE statyczny: opacity:0.3 od SSR, zero
+            transform, zero animacji. Gdyby się ruszał, resetowałby zegar LCP.
+            aria-hidden — czysto dekoracyjny.
+          */}
           <p
             data-hero="ghost"
             aria-hidden="true"
