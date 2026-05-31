@@ -31,11 +31,20 @@ interface HeroParallaxProps {
  * <link rel="preload" as="image"> w <head>. Chrome widzi <img> natychmiast
  * i rejestruje go jako LCP candidate bez żadnego hydration overhead.
  *
- * Tło przez `next/image` z `priority` — automatyczny preload + fetchpriority=high.
+ * Tło przez `next/image` z `priority` — automatyczny preload obrazu.
  * unoptimized — serwuje plik bezpośrednio, omija /_next/image API która na
  * vh.pl (shared hosting) przetwarza obraz 2-4s przy zimnym cache → blokuje LCP.
  * Hero jest już ręcznie zoptymalizowany (WebP 1920px) więc dodatkowa optymalizacja
  * nie jest potrzebna.
+ *
+ * LCP FIX (2026-05-31, FAZA 6): `priority` SAMO w Next.js 15 z `unoptimized`
+ * NIE emituje `fetchpriority="high"` na <img> ani na <link rel=preload>
+ * (znany bug — Next 16 deprecjonuje `priority` na rzecz `preload` właśnie z
+ * tego powodu). PSI zgłaszał: "fetchpriority=high should be applied to the
+ * image preload request", a LCP skakał między hero a logo (4.5s worst case).
+ * Dodajemy JAWNIE `fetchPriority="high"` — Next.js przekazuje go na <img>,
+ * a przeglądarka podbija priorytet pobrania obrazu hero (prawdziwy LCP) ponad
+ * inne zasoby. Logo (drugi kandydat LCP) przestaje wygrywać przez przypadek.
  */
 export function HeroParallax({
   imageSrc,
@@ -53,6 +62,7 @@ export function HeroParallax({
           alt={imageAlt}
           fill
           priority={priority}
+          fetchPriority={priority ? "high" : "auto"}
           unoptimized
           sizes="100vw"
           className="object-cover"
