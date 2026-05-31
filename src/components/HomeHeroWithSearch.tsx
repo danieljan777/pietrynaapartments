@@ -34,12 +34,14 @@ interface SearchResponse {
  *   3. React podmienia cały subtree → h1 dostaje opacity:0 przez Framer
  *   4. Chrome resetuje LCP candidate → LCP = czas końca animacji (~3420ms)
  *
- * ROZWIĄZANIE — imperatywna animacja przez useAnimate:
+ * ROZWIĄZANIE — imperatywna animacja przez useAnimate (FAZA 4):
  *   - Jeden zwykły <div> w JSX — brak hydration mismatch ✓
  *   - useLayoutEffect: PRZED pierwszym paintem ukrywa eyebrow/ghost/buttons
- *     (opacity:0 + translateY:24px). h1 dostaje TYLKO translateY — opacity:1! ✓
- *   - useEffect: uruchamia stagger animacje po mountcie ✓
- *   - Efekt: h1 widoczne w SSR HTML z opacity:1 → Chrome rejestruje LCP przy FCP
+ *     (opacity:0 + translateY:24px). h1 CAŁKOWICIE pominięte — ZERO transform,
+ *     ZERO opacity. Element LCP nigdy się nie rusza. ✓
+ *   - useEffect: uruchamia stagger animacje TYLKO dla eyebrow/ghost/buttons ✓
+ *   - Efekt: h1 statyczne w SSR HTML (opacity:1, bez transform) → Chrome
+ *     rejestruje LCP przy FCP (~1.1s), bo element LCP nigdy nie zmienia pozycji
  *
  * ─── NAMESPACE ────────────────────────────────────────────────────────────
  * `home_hero` i `search` w messages/{pl,en}.json.
@@ -87,8 +89,18 @@ export function HomeHeroWithSearch() {
    * useLayoutEffect: synchronicznie po mountcie, PRZED renderem przeglądarki.
    * Na SSR nie odpala → elementy widoczne w SSR HTML → Chrome rejestruje LCP ✓
    *
-   * h1 NIE dostaje opacity:0 — tylko transform:translateY(24px).
-   * Dzięki temu h1 pozostaje opacity:1 cały czas → LCP rejestrowany przy FCP.
+   * ─── LCP FIX v2 (2026-05-31, FAZA 4) ──────────────────────────────────────
+   * h1 jest CAŁKOWICIE wyłączone z animacji — ŻADNEGO transform, ŻADNEGO
+   * opacity. Powód: Chrome RESTARTUJE zegar LCP za każdym razem, gdy element
+   * LCP się rusza (transform translateY). Wcześniej h1 dostawało
+   * `translateY(24px)` w useLayoutEffect i animowało do 0 w useEffect — to
+   * powodowało, że Chrome liczył LCP na KONIEC ruchu h1 (~2340ms), mimo że
+   * h1 było widoczne w SSR z opacity:1. Render delay 2340ms = czas ruchu.
+   *
+   * Rozwiązanie: h1 NIGDY się nie rusza. Zostaje dokładnie tam, gdzie
+   * wyrenderował je SSR, od pierwszej klatki. Chrome rejestruje LCP przy FCP
+   * (~1.1s). Tylko elementy drugorzędne (eyebrow/ghost/buttons) animują się
+   * fade-up — one nie są elementem LCP, więc ich ruch nie wpływa na wynik.
    */
   useLayoutEffect(() => {
     // null = SSR, true = prefers-reduced-motion → pomijamy animację
@@ -100,25 +112,24 @@ export function HomeHeroWithSearch() {
     const eyebrow = el.querySelector<HTMLElement>('[data-hero="eyebrow"]');
     const ghost = el.querySelector<HTMLElement>('[data-hero="ghost"]');
     const buttons = el.querySelector<HTMLElement>('[data-hero="buttons"]');
-    const h1 = el.querySelector<HTMLElement>("h1");
 
-    // Elementy drugorzędne: ukryj przed pierwszym paintem
+    // Elementy drugorzędne: ukryj przed pierwszym paintem (fade-up).
+    // h1 CELOWO pominięte — nie ruszamy elementu LCP (patrz komentarz wyżej).
     if (eyebrow)
       Object.assign(eyebrow.style, { opacity: "0", transform: "translateY(24px)" });
     if (ghost)
       Object.assign(ghost.style, { opacity: "0", transform: "translateY(24px)" });
     if (buttons)
       Object.assign(buttons.style, { opacity: "0", transform: "translateY(24px)" });
-
-    // h1 (LCP): TYLKO transform — opacity:1 zachowane!
-    if (h1) h1.style.transform = "translateY(24px)";
   }, [shouldReduceMotion, scope]);
 
   /**
    * LCP FIX — KROK 2: Uruchom stagger animacje po mountcie.
    *
-   * h1: animuje tylko y (transform), bez zmiany opacity → LCP element widoczny przez cały czas.
-   * Kolejność: eyebrow → h1 → ghost → buttons (stagger co 0.18s).
+   * h1 CELOWO POMINIĘTE — to element LCP, nie wolno go ruszać (patrz komentarz
+   * przy KROKU 1). h1 zostaje statyczne w pozycji SSR od pierwszej klatki.
+   * Animują się TYLKO elementy drugorzędne: eyebrow → ghost → buttons
+   * (stagger co 0.18s). Slot po h1 usunięty z kaskady — delaye dociśnięte.
    */
   useEffect(() => {
     if (shouldReduceMotion !== false) return;
@@ -132,21 +143,15 @@ export function HomeHeroWithSearch() {
       { opacity: 1, y: 0 },
       { duration: 0.7, delay: delay0, ease }
     );
-    // h1: tylko y — opacity pozostaje 1 przez całą animację
-    animate(
-      "h1",
-      { y: 0 },
-      { duration: 0.7, delay: delay0 + s, ease }
-    );
     animate(
       '[data-hero="ghost"]',
       { opacity: 0.3, y: 0 },
-      { duration: 0.9, delay: delay0 + s * 2, ease }
+      { duration: 0.9, delay: delay0 + s, ease }
     );
     animate(
       '[data-hero="buttons"]',
       { opacity: 1, y: 0 },
-      { duration: 0.7, delay: delay0 + s * 3, ease }
+      { duration: 0.7, delay: delay0 + s * 2, ease }
     );
   }, [shouldReduceMotion, animate]);
 
