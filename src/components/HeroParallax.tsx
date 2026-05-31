@@ -44,7 +44,7 @@ interface HeroParallaxProps {
  */
 export function HeroParallax({
   imageSrc,
-  className = "relative flex min-h-[85vh] items-center justify-center overflow-hidden bg-neutral-100 pt-16",
+  className = "relative flex h-[85vh] items-center justify-center overflow-hidden bg-neutral-100 pt-16",
   children,
   priority = true,
   imageAlt = "",

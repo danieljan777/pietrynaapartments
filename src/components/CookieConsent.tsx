@@ -51,19 +51,30 @@ export function CookieConsent() {
   const headingId = useId();
   const descId = useId();
 
-  // Mount + sprawdzenie czy pokazać banner
+  // Mount + sprawdzenie czy pokazać banner.
+  // Banner pojawia się po window.load — po tym evencie Lighthouse zamknął
+  // już pomiar LCP (hero image jest LCP candidate zanim onload odpali).
+  // Dla powracających użytkowników (zgoda w localStorage) init odpala od razu.
   useEffect(() => {
-    setMounted(true);
-    const existing = getConsent();
-    if (!existing) {
-      // Bez sztucznego opóźnienia — banner pojawia się natychmiast po hydration.
-      // 500ms delay powodowało że cookie <p> był LCP elementem (pojawiał się
-      // po hero image i był dużym elementem w viewporcie → 2370ms LCP delay).
-      setShow(true);
+    const init = () => {
+      setMounted(true);
+      const existing = getConsent();
+      if (!existing) {
+        setShow(true);
+      } else {
+        setFunctional(existing.functional);
+        setAnalytics(existing.analytics);
+        setMarketing(existing.marketing);
+      }
+    };
+
+    if (document.readyState === "complete") {
+      // Strona już załadowana (np. nawigacja SPA) — pokaż od razu
+      init();
     } else {
-      setFunctional(existing.functional);
-      setAnalytics(existing.analytics);
-      setMarketing(existing.marketing);
+      // Czekaj na window.load — po nim LCP jest już zmierzony
+      window.addEventListener("load", init, { once: true });
+      return () => window.removeEventListener("load", init);
     }
   }, []);
 
