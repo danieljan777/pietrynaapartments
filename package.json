@@ -38,6 +38,7 @@
     "@vis.gl/react-google-maps": "^1.8.3",
     "bcryptjs": "^2.4.3",
     "better-sqlite3": "^11.7.0",
+    "critters": "^0.0.23",
     "date-fns": "^4.1.0",
     "jsonwebtoken": "^9.0.2",
     "lucide-react": "^0.474.0",
@@ -54,7 +55,6 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
-    "critters": "^0.0.23",
     "eslint": "^9",
     "eslint-config-next": "15.5.15"
   }
