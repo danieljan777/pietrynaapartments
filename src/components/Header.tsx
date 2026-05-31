@@ -176,8 +176,18 @@ export function Header({ user = null }: HeaderProps) {
               - mobile  h-12 (48px) → 48 × 2.388 ≈ 115px → w-[115px]
               - desktop h-14 (56px) → 56 × 2.388 ≈ 134px → md:w-[134px]
             Box rezerwuje miejsce ZANIM obraz się załaduje → layout stabilny,
-            zero reflow, CLS 0. Logo jest above-the-fold → `priority` zostaje
-            (eager load + fetchpriority=high), choć nie jest elementem LCP.
+            zero reflow, CLS 0.
+
+            LCP FIX (2026-05-31, FAZA 7): USUNIĘTO `priority` z logo.
+            Powód: `priority` dodaje `<link rel=preload as=image>` + fetchpriority=high.
+            Logo (mały obraz) było preloadowane PRZED obrazem hero i Lighthouse
+            czasem wybierał je jako element LCP — z render delay 1110ms (czeka na
+            hydratację tego client-component Headera) → LCP skakał do 4.4s.
+            Hero (prawdziwy największy element) po FAZIE 6 ładuje się w ~0.6s.
+            Bez `priority` logo NIE jest preloadowane ani krytyczne dla LCP →
+            hero wygrywa LCP konsekwentnie. `loading="eager"` zostaje (logo jest
+            above-the-fold, nie chcemy lazy), ale BEZ preloadu i fetchpriority.
+            Box CLS-safe zostaje → nadal zero reflow.
             `fill` + object-contain object-left wypełnia box zachowując
             proporcje i lewe wyrównanie wewnątrz flex-linku.
           */}
@@ -186,7 +196,7 @@ export function Header({ user = null }: HeaderProps) {
               src="/images/logo.webp"
               alt="Pietryna Apartments"
               fill
-              priority
+              loading="eager"
               // sizes z marginesem (130/150px zamiast 115/134) żeby Next.js
               // pobrał wystarczająco duży wariant dla DPR=2 (retina):
               //   - mobile retina:  130 × 2 = 260px ≥ potrzebne 230px ✓
