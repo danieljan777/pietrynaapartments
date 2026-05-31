@@ -179,37 +179,42 @@ export function Header({ user = null }: HeaderProps) {
             zero reflow, CLS 0.
 
             LCP FIX (2026-05-31, FAZA 7): USUNIĘTO `priority` z logo.
-            Powód: `priority` dodaje `<link rel=preload as=image>` + fetchpriority=high.
-            Logo (mały obraz) było preloadowane PRZED obrazem hero i Lighthouse
-            czasem wybierał je jako element LCP — z render delay 1110ms (czeka na
-            hydratację tego client-component Headera) → LCP skakał do 4.4s.
-            Hero (prawdziwy największy element) po FAZIE 6 ładuje się w ~0.6s.
-            Bez `priority` logo NIE jest preloadowane ani krytyczne dla LCP →
-            hero wygrywa LCP konsekwentnie. `loading="eager"` zostaje (logo jest
-            above-the-fold, nie chcemy lazy), ale BEZ preloadu i fetchpriority.
-            Box CLS-safe zostaje → nadal zero reflow.
-            `fill` + object-contain object-left wypełnia box zachowując
-            proporcje i lewe wyrównanie wewnątrz flex-linku.
+
+            LCP FIX (2026-05-31, FAZA 8): `fill` → STAŁE `width`/`height`.
+            ROOT CAUSE prawdziwej regresji LCP: z `fill` Next.js generował
+            wariant logo do 3840px (!) — `src` fallback = `w=3840`. Preload
+            `imageSrcSet` bez `imagesizes` pobierał wielki wariant. Dekodowanie
+            obrazu 3840px + hydratacja tego client-component Headera = render
+            delay 2110ms → logo WYGRYWAŁO LCP zamiast hero. Dodatkowo
+            `loading="eager"` w Next.js 15 NADAL tworzy preload (bug vercel/next.js
+            #74234) — samo zdjęcie `priority` nie wystarczyło.
+
+            ROZWIĄZANIE: stałe wymiary `width={134} height={56}` (intrinsic =
+            rozmiar desktopowy, proporcje 2.388:1). Next.js generuje wtedy TYLKO
+            małe warianty (max ~268px dla DPR=2), `src` fallback jest mały zamiast
+            3840px. Lekki obraz → błyskawiczny paint, render delay znika, hero
+            (z fetchpriority=high, FAZA 6) wygrywa LCP. Stałe wymiary natywnie
+            rezerwują miejsce → CLS-safe bez wrappera `fill`. Responsywne
+            zmniejszenie na mobile przez Tailwind (`h-12 md:h-14 w-auto`), które
+            tylko SKALUJE W DÓŁ wyrenderowany obraz — nie zmienia pobranego rozmiaru.
+            object-contain zachowuje proporcje, object-left = wyrównanie w linku.
           */}
-          <div className="relative h-12 w-[115px] md:h-14 md:w-[134px]">
-            <Image
-              src="/images/logo.webp"
-              alt="Pietryna Apartments"
-              fill
-              loading="eager"
-              // sizes z marginesem (130/150px zamiast 115/134) żeby Next.js
-              // pobrał wystarczająco duży wariant dla DPR=2 (retina):
-              //   - mobile retina:  130 × 2 = 260px ≥ potrzebne 230px ✓
-              //   - desktop retina: 150 × 2 = 300px ≥ potrzebne 268px ✓
-              //   - mobile high-DPR (DPR=3): 130 × 3 = 390px ≥ 344px ✓
-              sizes="(max-width: 768px) 130px, 150px"
-              // Quality 85 zamiast default 75 — logo zawiera tekst i cienkie
-              // linie, agresywna kompresja je pikselizuje. 85 jest na liście
-              // `images.qualities` w next.config.ts (Next.js 15 wymaga whitelist).
-              quality={85}
-              className="object-contain object-left"
-            />
-          </div>
+          <Image
+            src="/images/logo.webp"
+            alt="Pietryna Apartments"
+            width={134}
+            height={56}
+            loading="eager"
+            // sizes = realny rozmiar wyświetlania (desktop 134px). Next.js dobiera
+            // wariant z marginesem na retinę: 134 × 2 = 268px → pobierze ~w=384.
+            sizes="134px"
+            // Quality 85 — logo zawiera tekst i cienkie linie, agresywna kompresja
+            // je pikselizuje. 85 jest na liście `images.qualities` w next.config.ts.
+            quality={85}
+            // h-12/md:h-14 + w-auto skaluje obraz w dół na mobile zachowując
+            // proporcje; stałe width/height atrybuty rezerwują miejsce (CLS 0).
+            className="h-12 md:h-14 w-auto object-contain object-left"
+          />
         </Link>
 
         <ul className="hidden md:flex md:items-center md:gap-6 lg:gap-8 list-none m-0 p-0">
