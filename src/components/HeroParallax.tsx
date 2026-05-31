@@ -60,9 +60,9 @@ export function HeroParallax({
         <img
           src={imageSrc}
           alt={imageAlt}
-          fetchPriority={priority ? "high" : "low"}
+          fetchPriority={priority ? "high" : undefined}
           loading={priority ? "eager" : "lazy"}
-          decoding={priority ? "sync" : "async"}
+          decoding="async"
           style={{
             position: "absolute",
             inset: 0,
