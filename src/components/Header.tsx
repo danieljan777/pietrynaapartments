@@ -101,16 +101,36 @@ export async function Header({ user = null }: HeaderProps) {
             proporcje, object-left = wyrównanie w linku.
 
             LCP FIX (2026-05-31, FAZA 10): logo przeniesione z `"use client"`
-            Headera do tego Server Component. Paint przy FCP, render delay znika
-            — to było ostatnie ogniwo (FAZA 8 dało lekki obraz, ale paint nadal
-            czekał na hydratację klienckiego Headera).
+            Headera do tego Server Component. Render delay spadł 2130ms→1070ms
+            (paint nie czeka już na hydratację klienckiego Headera).
+
+            LCP FIX (2026-05-31, FAZA 11): `priority` + `fetchPriority="high"`.
+            Po FAZIE 10 logo nadal wygrywało LCP z render delay 1070ms, a PSI
+            jawnie zalecał "fetchpriority=high should be applied to the image
+            preload request". Logo i tak emitowało preload (`loading="eager"` =
+            bug Next.js #74234), ale BEZ fetchpriority → przeglądarka nie
+            traktowała go jako krytycznego, paint logo czekał za render-blocking
+            CSS i innymi zasobami.
+            ROZWIĄZANIE: `priority` na next/image → preload logo dostaje
+            `fetchpriority=high` na `<link>` ORAZ na `<img>` → przeglądarka
+            podbija priorytet logo, maluje je tuż po CSS. Usunięto `loading="eager"`
+            (redundantne — `priority` implikuje eager).
+            DLACZEGO to teraz bezpieczne (a w FAZIE 7 NIE było): w FAZIE 7 logo
+            `priority` rywalizowało o pasmo z hero, który też był above-the-fold
+            i WYGRYWAŁ LCP losowo. Teraz hero ma własny `priority` preload i jest
+            w SSR; logo to mały ~10 KB obraz (w=256), więc jego high-priority
+            preload nie zagłodzi hero — oba ładują się szybko. Logo jest jedynym
+            stabilnym kandydatem LCP above-the-fold w headerze.
           */}
           <Image
             src="/images/logo.webp"
             alt="Pietryna Apartments"
             width={134}
             height={56}
-            loading="eager"
+            // priority → preload z fetchpriority=high (na <link> i <img>).
+            // Mały obraz, nie zagłaża hero (też priority, w SSR). Patrz komentarz.
+            priority
+            fetchPriority="high"
             // sizes = realny rozmiar wyświetlania (desktop 134px). Next.js dobiera
             // wariant z marginesem na retinę: 134 × 2 = 268px → pobierze ~w=384.
             sizes="134px"
