@@ -141,6 +141,22 @@ a:active {
   opacity: 0.6;
 }
 
+/* ── RevealOnScroll (FAZA 14) ────────────────────────────────────────────────
+   Pure-CSS fade-up zastępujący motion/react w RevealOnScroll.tsx.
+   JS po mount dodaje .reveal-hidden; IntersectionObserver zamienia na .reveal-visible.
+   SSR renderuje element bez żadnej klasy → content widoczny natychmiast (zero CLS).
+   prefers-reduced-motion: blok globalny poniżej anuluje transition → brak animacji.
+   --------------------------------------------------------------------------- */
+.reveal-hidden {
+  opacity: 0;
+  transform: translateY(30px);
+}
+.reveal-visible {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.5s ease-out, transform 0.5s ease-out;
+}
+
 /* Respekt dla preferencji a11y — motion library też to obsługuje, ale duplikujemy
    na poziomie CSS dla CSS-only animacji (hover, scroll-behavior). */
 @media (prefers-reduced-motion: reduce) {

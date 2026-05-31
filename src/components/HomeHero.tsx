@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { HeroParallax } from "./HeroParallax";
-import { HeroIntroAnimation } from "./HeroIntroAnimation";
+import { HeroIntroAnimationLazy } from "./HeroIntroAnimationLazy";
 import { Link } from "../i18n/navigation";
 
 /**
@@ -37,7 +37,7 @@ export async function HomeHero({ locale }: { locale: string }) {
       imageSrc="/images/hero.webp"
       overlayClassName="absolute inset-0 bg-white/15"
     >
-      <HeroIntroAnimation className="flex flex-col items-center">
+      <HeroIntroAnimationLazy className="flex flex-col items-center">
         <p
           data-hero="eyebrow"
           className="text-xs md:text-sm font-semibold uppercase tracking-[0.3em] text-brand-primary"
@@ -91,7 +91,7 @@ export async function HomeHero({ locale }: { locale: string }) {
             {tNav("apartment_2")}
           </Link>
         </div>
-      </HeroIntroAnimation>
+      </HeroIntroAnimationLazy>
     </HeroParallax>
   );
 }
