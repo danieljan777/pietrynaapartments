@@ -33,6 +33,21 @@ export async function HomeHero({ locale }: { locale: string }) {
   const tNav = await getTranslations({ locale, namespace: "navigation" });
 
   return (
+    <>
+    {/*
+      FAZA 14: ręczny preload hero.webp — Next.js NIE generuje <link rel=preload>
+      dla obrazów z `unoptimized` (tylko dla /_next/image). Bez tego przeglądarka
+      odkrywa obraz dopiero gdy parser dojdzie do <img> w body (po CSS) → Resource
+      Load Delay ~220ms + Render Delay ~2090ms. Z preloadem przeglądarka startuje
+      pobieranie równolegle z CSS → obraz gotowy przed końcem render-blocking CSS.
+      Next.js App Router hoistuje <link> z Server Component do <head> automatycznie.
+    */}
+    <link
+      rel="preload"
+      as="image"
+      href="/images/hero.webp"
+      fetchPriority="high"
+    />
     <HeroParallax
       imageSrc="/images/hero.webp"
       overlayClassName="absolute inset-0 bg-white/15"
@@ -93,5 +108,6 @@ export async function HomeHero({ locale }: { locale: string }) {
         </div>
       </HeroIntroAnimation>
     </HeroParallax>
+    </>
   );
 }
