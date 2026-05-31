@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { motion, useReducedMotion } from "motion/react";
+import { useAnimate, useReducedMotion } from "motion/react";
 import { useTranslations, useLocale } from "next-intl";
 import { HeroParallax } from "../components/HeroParallax";
 import { SearchBar, type SearchBarSubmitData } from "../components/SearchBar";
@@ -24,54 +24,26 @@ interface SearchResponse {
 }
 
 /**
- * Wariant animacji dla treści hero (fade-in z lekkim uniesieniem).
- * Używamy `whileInView`/`initial` + `staggerChildren` w wrapperze,
- * dzięki czemu eyebrow → tytuł → podtytuł → guziki pojawiają się
- * sekwencyjnie z eleganckim opóźnieniem.
- *
- * Animacje są automatycznie wyłączane przez motion gdy
- * `prefers-reduced-motion: reduce` (CSS w globals.css).
- */
-const fadeUpItem = {
-  hidden: { opacity: 0, y: 24 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.7, ease: [0.22, 1, 0.36, 1] as const },
-  },
-};
-
-const fadeUpContainer = {
-  hidden: {},
-  visible: {
-    transition: {
-      staggerChildren: 0.18,
-      delayChildren: 0.15,
-    },
-  },
-};
-
-/**
- * Wariant dla "wypłowiałego" podtytułu "Przyjemność." — pojawia się
- * z większym opóźnieniem i niższą docelową opacity (efekt "ghost").
- */
-const fadeGhostItem = {
-  hidden: { opacity: 0, y: 24 },
-  visible: {
-    opacity: 0.3,
-    y: 0,
-    transition: { duration: 0.9, ease: [0.22, 1, 0.36, 1] as const },
-  },
-};
-
-/**
  * Wrapper hero sekcji strony głównej + interaktywne wyszukiwanie.
  *
- * Po Fazie 5C.5 #46 — namespace `home_hero` i `search` w messages/{pl,en}.json.
- * Linki do apartamentów używają localized `<Link>` z `@/i18n/navigation`.
- * router.push z query params używa natywnego `useRouter` z `next/navigation`
- * (next-intl `useRouter` nie wspiera bezpośrednio query params w object syntax),
- * URL budujemy ręcznie przez `getPathname` z `@/i18n/navigation`.
+ * ─── ANIMACJA HERO (LCP-safe) ────────────────────────────────────────────
+ *
+ * PROBLEM z poprzednim podejściem (motion.div initial="hidden"):
+ *   1. SSR renderuje static branch (shouldReduceMotion=null → null!==false=true)
+ *   2. Klient renderuje animated branch (shouldReduceMotion=false w Chrome)
+ *   3. React podmienia cały subtree → h1 dostaje opacity:0 przez Framer
+ *   4. Chrome resetuje LCP candidate → LCP = czas końca animacji (~3420ms)
+ *
+ * ROZWIĄZANIE — imperatywna animacja przez useAnimate:
+ *   - Jeden zwykły <div> w JSX — brak hydration mismatch ✓
+ *   - useLayoutEffect: PRZED pierwszym paintem ukrywa eyebrow/ghost/buttons
+ *     (opacity:0 + translateY:24px). h1 dostaje TYLKO translateY — opacity:1! ✓
+ *   - useEffect: uruchamia stagger animacje po mountcie ✓
+ *   - Efekt: h1 widoczne w SSR HTML z opacity:1 → Chrome rejestruje LCP przy FCP
+ *
+ * ─── NAMESPACE ────────────────────────────────────────────────────────────
+ * `home_hero` i `search` w messages/{pl,en}.json.
+ * Linki do apartamentów: localized `<Link>` z `@/i18n/navigation`.
  */
 export function HomeHeroWithSearch() {
   const shouldReduceMotion = useReducedMotion();
@@ -84,11 +56,12 @@ export function HomeHeroWithSearch() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // scope = ref na wrapper div; animate = imperatywna funkcja animacji scoped do scope
+  const [scope, animate] = useAnimate();
+
   /**
    * Reakcja na hash `#hero-search` w URL — używana gdy klient klika
    * "Rezerwuj" w Headerze będąc na innej stronie (np. /oferta).
-   * Browser nawiguje na /#hero-search, strona home się ładuje, a tutaj
-   * przewijamy do search bara i otwieramy popover-DayPicker.
    */
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -107,6 +80,75 @@ export function HomeHeroWithSearch() {
 
     return () => window.clearTimeout(t);
   }, []);
+
+  /**
+   * LCP FIX — KROK 1: Ustaw stan początkowy animacji PRZED pierwszym paintem.
+   *
+   * useLayoutEffect: synchronicznie po mountcie, PRZED renderem przeglądarki.
+   * Na SSR nie odpala → elementy widoczne w SSR HTML → Chrome rejestruje LCP ✓
+   *
+   * h1 NIE dostaje opacity:0 — tylko transform:translateY(24px).
+   * Dzięki temu h1 pozostaje opacity:1 cały czas → LCP rejestrowany przy FCP.
+   */
+  useLayoutEffect(() => {
+    // null = SSR, true = prefers-reduced-motion → pomijamy animację
+    if (shouldReduceMotion !== false) return;
+
+    const el = scope.current as HTMLElement | null;
+    if (!el) return;
+
+    const eyebrow = el.querySelector<HTMLElement>('[data-hero="eyebrow"]');
+    const ghost = el.querySelector<HTMLElement>('[data-hero="ghost"]');
+    const buttons = el.querySelector<HTMLElement>('[data-hero="buttons"]');
+    const h1 = el.querySelector<HTMLElement>("h1");
+
+    // Elementy drugorzędne: ukryj przed pierwszym paintem
+    if (eyebrow)
+      Object.assign(eyebrow.style, { opacity: "0", transform: "translateY(24px)" });
+    if (ghost)
+      Object.assign(ghost.style, { opacity: "0", transform: "translateY(24px)" });
+    if (buttons)
+      Object.assign(buttons.style, { opacity: "0", transform: "translateY(24px)" });
+
+    // h1 (LCP): TYLKO transform — opacity:1 zachowane!
+    if (h1) h1.style.transform = "translateY(24px)";
+  }, [shouldReduceMotion, scope]);
+
+  /**
+   * LCP FIX — KROK 2: Uruchom stagger animacje po mountcie.
+   *
+   * h1: animuje tylko y (transform), bez zmiany opacity → LCP element widoczny przez cały czas.
+   * Kolejność: eyebrow → h1 → ghost → buttons (stagger co 0.18s).
+   */
+  useEffect(() => {
+    if (shouldReduceMotion !== false) return;
+
+    const ease: [number, number, number, number] = [0.22, 1, 0.36, 1];
+    const delay0 = 0.15;
+    const s = 0.18;
+
+    animate(
+      '[data-hero="eyebrow"]',
+      { opacity: 1, y: 0 },
+      { duration: 0.7, delay: delay0, ease }
+    );
+    // h1: tylko y — opacity pozostaje 1 przez całą animację
+    animate(
+      "h1",
+      { y: 0 },
+      { duration: 0.7, delay: delay0 + s, ease }
+    );
+    animate(
+      '[data-hero="ghost"]',
+      { opacity: 0.3, y: 0 },
+      { duration: 0.9, delay: delay0 + s * 2, ease }
+    );
+    animate(
+      '[data-hero="buttons"]',
+      { opacity: 1, y: 0 },
+      { duration: 0.7, delay: delay0 + s * 3, ease }
+    );
+  }, [shouldReduceMotion, animate]);
 
   const handleSearch = async (data: SearchBarSubmitData) => {
     setError(null);
@@ -141,10 +183,6 @@ export function HomeHeroWithSearch() {
 
       if (json.available.length === 1) {
         const apt = json.available[0];
-        // Localized URL przez `getPathname` (z `@/i18n/navigation`).
-        // Mapuje route ID `/[apartment]` + slug + locale na finalny URL:
-        //   PL: /apartament-1?checkin=...
-        //   EN: /en/apartament-1?checkin=...
         const apartmentPath = getPathname({
           href: { pathname: "/[apartment]", params: { apartment: apt.slug } },
           locale,
@@ -173,88 +211,46 @@ export function HomeHeroWithSearch() {
 
   return (
     <>
-      {/* HERO — replika z WordPress (eyebrow + duży tekst + 2 pell-shape guziki) */}
+      {/* HERO — brak motion.* w JSX → brak hydration mismatch → LCP-safe */}
       <HeroParallax
         imageSrc="/images/hero.webp"
-        // Lekki biały overlay dla minimalnego boostu czytelności ciemnego tekstu.
-        // Bez overlay byłoby też OK, ale subtelna mgiełka pomaga oddzielić
-        // tekst od bardziej kolorowych miejsc zdjęcia (np. żółtych krzeseł).
         overlayClassName="absolute inset-0 bg-white/15"
       >
         {/*
-          LCP FIX — warunek `!== false` zamiast truthy check:
-          - SSR: shouldReduceMotion = null (hook nie ma window) → null !== false = true
-            → renderuje statyczny branch → h1 jest w SSR HTML z opacity:1
-            → Chrome widzi h1 natychmiast przy FCP (~1.1s) i rejestruje jako LCP
-            → LCP spada z 3510ms do ~FCP zamiast czekać na hydration + framer-motion
-          - Lighthouse (prefers-reduced-motion: reduce): true !== false = true → static ✅
-          - Regular browser (no reduced-motion): false !== false = false → animated ✅
-
-          Poprzedni warunek `shouldReduceMotion ?`:
-          - SSR: null → falsy → renderował motion.div z initial="hidden" (opacity:0)
-            → h1 niewidoczne w SSR HTML → Chrome nie rejestrował jako LCP candidate
-            → LCP dopiero po hydration + framer-motion animate → 3510ms Element Render Delay
+          ref={scope} z useAnimate — zwykły div, nie motion.div.
+          SSR i klient renderują identyczny HTML → brak hydration mismatch.
+          Animacje uruchamiane imperatywnie przez useLayoutEffect + useEffect.
         */}
-        {shouldReduceMotion !== false ? (
-          <div className="flex flex-col items-center">
-            <p className="text-xs md:text-sm font-semibold uppercase tracking-[0.3em] text-brand-primary">
-              {tHero("eyebrow")}
-            </p>
-            <h1 className="mt-8 md:mt-10 text-5xl md:text-7xl lg:text-8xl font-light text-brand-primary tracking-tight leading-[1.05] font-[family-name:var(--font-heading)]">
-              {tHero("title_main")}
-            </h1>
-            <p
-              aria-hidden="true"
-              className="text-5xl md:text-7xl lg:text-8xl font-light text-brand-primary tracking-tight leading-[1.05] font-[family-name:var(--font-heading)]"
-            >
-              {tHero("title_ghost")}
-            </p>
-            <div className="mt-10 md:mt-14 flex flex-col sm:flex-row gap-4 justify-center">
-              <Link
-                href={{ pathname: "/[apartment]", params: { apartment: "apartament-1" } }}
-                className="rounded-full bg-brand-primary px-10 md:px-14 py-3.5 md:py-4 text-base md:text-lg font-medium text-white transition-all hover:bg-neutral-800 hover:shadow-xl hover:-translate-y-0.5"
-              >
-                {tNav("apartment_1")}
-              </Link>
-              <Link
-                href={{ pathname: "/[apartment]", params: { apartment: "apartament-2" } }}
-                className="rounded-full bg-brand-primary px-10 md:px-14 py-3.5 md:py-4 text-base md:text-lg font-medium text-white transition-all hover:bg-neutral-800 hover:shadow-xl hover:-translate-y-0.5"
-              >
-                {tNav("apartment_2")}
-              </Link>
-            </div>
-          </div>
-        ) : (
-        <motion.div
-          initial="hidden"
-          animate="visible"
-          variants={fadeUpContainer}
-          className="flex flex-col items-center"
-        >
-          <motion.p
-            variants={fadeUpItem}
+        <div ref={scope} className="flex flex-col items-center">
+          <p
+            data-hero="eyebrow"
             className="text-xs md:text-sm font-semibold uppercase tracking-[0.3em] text-brand-primary"
           >
             {tHero("eyebrow")}
-          </motion.p>
+          </p>
 
-          <motion.h1
-            variants={fadeUpItem}
-            className="mt-8 md:mt-10 text-5xl md:text-7xl lg:text-8xl font-light text-brand-primary tracking-tight leading-[1.05] font-[family-name:var(--font-heading)]"
-          >
+          {/*
+            h1 — LCP element.
+            Brak opacity animation. Zawsze opacity:1 w SSR i po hydratacji.
+            useLayoutEffect dodaje tylko transform:translateY(24px) przed paintem.
+            useEffect animuje y: 24→0 bez zmiany opacity.
+            Chrome rejestruje LCP przy FCP (~1.1s) zamiast ~3420ms.
+          */}
+          <h1 className="mt-8 md:mt-10 text-5xl md:text-7xl lg:text-8xl font-light text-brand-primary tracking-tight leading-[1.05] font-[family-name:var(--font-heading)]">
             {tHero("title_main")}
-          </motion.h1>
+          </h1>
 
-          <motion.p
-            variants={fadeGhostItem}
+          <p
+            data-hero="ghost"
             aria-hidden="true"
             className="text-5xl md:text-7xl lg:text-8xl font-light text-brand-primary tracking-tight leading-[1.05] font-[family-name:var(--font-heading)]"
+            style={{ opacity: 0.3 }}
           >
             {tHero("title_ghost")}
-          </motion.p>
+          </p>
 
-          <motion.div
-            variants={fadeUpItem}
+          <div
+            data-hero="buttons"
             className="mt-10 md:mt-14 flex flex-col sm:flex-row gap-4 justify-center"
           >
             <Link
@@ -275,9 +271,8 @@ export function HomeHeroWithSearch() {
             >
               {tNav("apartment_2")}
             </Link>
-          </motion.div>
-        </motion.div>
-        )} {/* end shouldReduceMotion else */}
+          </div>
+        </div>
       </HeroParallax>
 
       {/* SEKCJA "SPRAWDŹ DOSTĘPNOŚĆ" — pod hero, z SearchBarem.
