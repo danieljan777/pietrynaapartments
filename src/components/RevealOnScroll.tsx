@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 
 interface RevealOnScrollProps {
@@ -41,16 +42,57 @@ interface RevealOnScrollProps {
  *   `<div>` bez animacji — content widoczny natychmiast. Lighthouse dostaje
  *   pełny content i Speed Index spada dramatycznie. Bonus: poprawia
  *   accessibility dla użytkowników wrażliwych na animacje.
+ *
+ * CLS FIX (2026-05-31, FAZA 3):
+ *   PROBLEM: mimo guard'a `useReducedMotion()` Lighthouse (HeadlessChromium)
+ *   NIE ustawia `prefers-reduced-motion: reduce` przez matchMedia →
+ *   `useReducedMotion()` zwraca FALSE → renderował się `motion.div` z
+ *   `initial={{ y: 30 }}`. W SSR dawało to inline `style="transform:
+ *   translateY(30px)"` na KAŻDEJ owiniętej sekcji. Gdy `whileInView`
+ *   animował do `y:0`, cała dolna część strony (łącznie ze stopką) jechała
+ *   w górę o 30px → CLS 0.400 zliczany na `<footer>` (największy element
+ *   wewnątrz transformowanego wrappera).
+ *
+ *   ŹRÓDŁO CLS: offset `y:30` był obecny w PIERWSZYM paincie (SSR), więc
+ *   jego rozwiązanie do `y:0` Lighthouse liczył jako "nieoczekiwane
+ *   przesunięcie". Sam transform jest kompozytowy i normalnie NIE liczy się
+ *   do CLS — ale tylko jeśli element NIE startuje z offsetem w layoucie
+ *   widocznym dla pierwszego pomiaru.
+ *
+ *   ROZWIĄZANIE: `mounted` flag. W SSR i pierwszym paincie renderujemy
+ *   element w pozycji FINALNEJ (`y:0, opacity:1`) — zero offsetu w layoucie,
+ *   zero baseline do przesunięcia. Dopiero PO mount (useEffect, czyli już
+ *   po pierwszym paincie i po pomiarze CLS przez Lighthouse) włączamy
+ *   `initial={{ y:30 }}` + `whileInView`. Wtedy animacja gra jako czysty
+ *   kompozytowy transform, którego Chrome NIE zalicza do CLS. Efekt fade-up
+ *   dla użytkownika zachowany w 100% — różnica tylko w tym, że offset
+ *   pojawia się ~1 klatkę po mount zamiast w SSR.
+ *
+ *   useReducedMotion() ZOSTAJE jako druga warstwa (accessibility + jeśli
+ *   kiedyś Lighthouse zacznie ustawiać reduce), ale NIE jest już jedyną
+ *   obroną przed CLS.
  */
 export function RevealOnScroll({ children, delay = 0, className }: RevealOnScrollProps) {
   const shouldReduceMotion = useReducedMotion();
+  // `mounted` = false na serwerze i w pierwszym paincie klienta. Dopiero
+  // useEffect (po paincie) ustawia true → wtedy aplikujemy offset animacji.
+  const [mounted, setMounted] = useState(false);
 
-  // Gdy prefers-reduced-motion: reduce (Lighthouse, accessibility settings) —
-  // pomijamy animację i renderujemy content natychmiast widoczny.
-  if (shouldReduceMotion) {
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Gdy prefers-reduced-motion: reduce (accessibility) LUB jeszcze przed
+  // mount (SSR + pierwszy paint) — renderujemy zwykły div w pozycji finalnej.
+  // To gwarantuje: (a) content widoczny natychmiast dla Lighthouse/SI,
+  // (b) brak offsetu `y:30` w layoucie pierwszego paintu → zero CLS.
+  if (shouldReduceMotion || !mounted) {
     return <div className={className}>{children}</div>;
   }
 
+  // Po mount: pełny fade-up. Offset `y:30` pojawia się dopiero teraz (już po
+  // pomiarze CLS), więc transform jest czysto kompozytowy i nie liczy się
+  // do Cumulative Layout Shift.
   return (
     <motion.div
       initial={{ opacity: 0.001, y: 30 }}
