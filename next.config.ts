@@ -35,9 +35,6 @@ const nextConfig: NextConfig = {
    *
    * ROLLBACK gdyby style się sypały: usunąć tę linię `experimental` → deploy.
    */
-  experimental: {
-    optimizeCss: true,
-  },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "**.hostify.com" },
