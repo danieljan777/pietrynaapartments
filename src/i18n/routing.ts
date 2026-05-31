@@ -43,6 +43,29 @@ export const routing = defineRouting({
   localePrefix: "as-needed",
 
   /**
+   * Auto-detekcja języka WYŁĄCZONA (2026-05-31).
+   *
+   * Domyślnie next-intl ma `localeDetection: true` → middleware czyta nagłówek
+   * `Accept-Language` i przy wejściu na `/` przekierowuje gościa z angielską
+   * przeglądarką na `/en`. SKUTEK UBOCZNY: crawler PageSpeed Insights / Lighthouse
+   * wysyła `Accept-Language: en`, więc PSI ZAWSZE testował wersję `/en` zamiast
+   * polskiej (głównej dla rynku PL).
+   *
+   * `false` = wejście na `/` ZAWSZE serwuje polską wersję (defaultLocale). Język
+   * zmienia się WYŁĄCZNIE przez świadomy klik w przełącznik EN (next-intl zapisuje
+   * wybór w cookie `NEXT_LOCALE`, więc po ręcznym wyborze EN jest pamiętany).
+   *
+   * Dlaczego to właściwe dla tej strony:
+   *   - SEO: polski Google indeksuje `/` jako PL bez dwuznaczności (zero zależności
+   *     od Accept-Language requestu bota).
+   *   - Przewidywalność: każdy link do `/` (reklamy, wizytówki) ląduje na PL.
+   *   - PSI testuje teraz wersję polską — tę, którą optymalizujemy.
+   *   Kompromis: anglojęzyczny gość trafia najpierw na PL i sam przełącza na EN
+   *   (akceptowalne — przełącznik jest w nagłówku, widoczny od pierwszej klatki SSR).
+   */
+  localeDetection: false,
+
+  /**
    * Localized pathnames — Faza 5 #46.
    *
    * Lewa strona (klucz) to **internal route ID** używany przez `Link` z
