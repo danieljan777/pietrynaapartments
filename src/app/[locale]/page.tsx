@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { Suspense } from "react";
 import { MapPin, Sparkles, ShieldCheck, Clock } from "lucide-react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ApartmentCard } from "../../components/ApartmentCard";
@@ -85,11 +86,64 @@ const SPA_CARDS = [
   },
 ];
 
+/**
+ * Osobny async Server Component dla sekcji apartamentów.
+ *
+ * DLACZEGO TUTAJ, A NIE W HomePage():
+ * `getListings()` blokuje SSR przez ~15s lokalnie (Hostify API).
+ * Gdy `await getListings()` było na górze HomePage(), React wstrzymywał
+ * wysyłanie CAŁEGO HTML do przeglądarki na te 15 sekund — NextIntlClientProvider
+ * nie docierał do klienta, więc HomeHeroWithSearch crashował z
+ * "context from NextIntlClientProvider was not found".
+ *
+ * Rozwiązanie: <Suspense> + osobny komponent. React natychmiast streamuje
+ * Hero + HomeHeroWithSearch (z pełnym kontekstem providera), a apartamenty
+ * doklejają się gdy Hostify odpowie.
+ */
+async function ApartamentsSection({
+  locale,
+}: {
+  locale: string;
+}) {
+  const t = await getTranslations({ locale, namespace: "home_page" });
+  let apartments: Awaited<ReturnType<typeof getListings>> = [];
+  try {
+    apartments = await getListings();
+  } catch (err) {
+    console.error("[ApartamentsSection] getListings failed:", err);
+  }
+
+  return (
+    <RevealOnScroll>
+      <section className="py-20 md:py-28" id="apartamenty">
+        <div className="mx-auto max-w-7xl px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-16 mb-14 lg:mb-20">
+            <div>
+              <h2 className="text-4xl md:text-5xl lg:text-6xl text-brand-primary font-light tracking-tight leading-tight">
+                {t("apartments_h2")}
+              </h2>
+            </div>
+            <div className="lg:pt-4">
+              <p className="text-base md:text-lg text-neutral-600 leading-relaxed">
+                {t("apartments_lead")}
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
+            {apartments.map((apt) => (
+              <ApartmentCard key={apt.id} apartment={apt} />
+            ))}
+          </div>
+        </div>
+      </section>
+    </RevealOnScroll>
+  );
+}
+
 export default async function HomePage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "home_page" });
-  const apartments = await getListings();
 
   return (
     <>
@@ -133,31 +187,30 @@ export default async function HomePage({ params }: PageProps) {
         </section>
       </RevealOnScroll>
 
-      {/* Apartamenty — układ 2-kolumnowy w nagłówku (heading lewa, opis prawa),
-          spójny z layoutem strony WordPress. Karty niżej, panoramiczne 3:2. */}
-      <RevealOnScroll>
-        <section className="py-20 md:py-28" id="apartamenty">
-          <div className="mx-auto max-w-7xl px-6 lg:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-16 mb-14 lg:mb-20">
-              <div>
-                <h2 className="text-4xl md:text-5xl lg:text-6xl text-brand-primary font-light tracking-tight leading-tight">
-                  {t("apartments_h2")}
-                </h2>
-              </div>
-              <div className="lg:pt-4">
-                <p className="text-base md:text-lg text-neutral-600 leading-relaxed">
-                  {t("apartments_lead")}
-                </p>
+      {/*
+        Suspense boundary dla sekcji apartamentów.
+        getListings() (~15s) jest teraz w ApartamentsSection — React streamuje
+        resztę strony natychmiast, a karty apartamentów doklejają się później.
+        Fallback: szkielet dwóch kart z animowanym pulso-efektem.
+      */}
+      <Suspense
+        fallback={
+          <section className="py-20 md:py-28" id="apartamenty">
+            <div className="mx-auto max-w-7xl px-6 lg:px-8">
+              <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
+                {[0, 1].map((i) => (
+                  <div
+                    key={i}
+                    className="aspect-[3/2] rounded-lg bg-neutral-100 animate-pulse"
+                  />
+                ))}
               </div>
             </div>
-            <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
-              {apartments.map((apt) => (
-                <ApartmentCard key={apt.id} apartment={apt} />
-              ))}
-            </div>
-          </div>
-        </section>
-      </RevealOnScroll>
+          </section>
+        }
+      >
+        <ApartamentsSection locale={locale} />
+      </Suspense>
 
       {/* Pietryna — about preview */}
       <RevealOnScroll>
