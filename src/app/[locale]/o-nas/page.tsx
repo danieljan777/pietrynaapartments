@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { Heart, Award, MapPin } from "lucide-react";
-import { getTranslations } from "next-intl/server";
+import { getTranslations , setRequestLocale} from "next-intl/server";
 import { MowiaONas } from "../../../components/MowiaONas";
 import { RevealOnScroll } from "../../../components/RevealOnScroll";
 import { Link } from "../../../i18n/navigation";
@@ -17,6 +17,7 @@ export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { locale } = await params;
+  setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "about_page" });
 
   return {
@@ -83,6 +84,7 @@ const RICH_WRAPPERS = {
 
 export default async function ONasPage({ params }: PageProps) {
   const { locale } = await params;
+  setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "about_page" });
 
   // JSON-LD Organization — Krok 8 audytu SEO.

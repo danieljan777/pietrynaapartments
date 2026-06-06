@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { CheckCircle2, AlertCircle } from "lucide-react";
-import { getTranslations } from "next-intl/server";
+import { getTranslations , setRequestLocale} from "next-intl/server";
 import { stripe } from "../../../../lib/stripe";
 import { CONTACT } from "../../../../data/contact";
 import { Link } from "../../../../i18n/navigation";
@@ -32,6 +32,7 @@ export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { locale } = await params;
+  setRequestLocale(locale);
   const t = await getTranslations({
     locale,
     namespace: "reservation.success",
@@ -63,6 +64,7 @@ export default async function RezerwacjaSukcesPage({
   searchParams,
 }: PageProps) {
   const { locale } = await params;
+  setRequestLocale(locale);
   const tSuccess = await getTranslations({
     locale,
     namespace: "reservation.success",

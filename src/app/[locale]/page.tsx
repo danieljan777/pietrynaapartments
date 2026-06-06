@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { MapPin, Sparkles, ShieldCheck, Clock } from "lucide-react";
-import { getTranslations } from "next-intl/server";
+import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ApartmentCard } from "../../components/ApartmentCard";
 import { AutoplayVideo } from "../../components/AutoplayVideo";
 import { CoUNasZnajdziesz } from "../../components/CoUNasZnajdziesz";
@@ -87,6 +87,7 @@ const SPA_CARDS = [
 
 export default async function HomePage({ params }: PageProps) {
   const { locale } = await params;
+  setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "home_page" });
   const apartments = await getListings();
 

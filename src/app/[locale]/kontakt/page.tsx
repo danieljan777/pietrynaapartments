@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Phone, Mail, MapPin } from "lucide-react";
-import { getTranslations } from "next-intl/server";
+import { getTranslations , setRequestLocale} from "next-intl/server";
 import { ApartmentMap } from "../../../components/ApartmentMap";
 import { ErrorBoundary } from "../../../components/ErrorBoundary";
 import { MapFallback } from "../../../components/MapFallback";
@@ -26,6 +26,7 @@ export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { locale } = await params;
+  setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "contact_page" });
 
   return {
@@ -41,6 +42,7 @@ export async function generateMetadata({
 
 export default async function KontaktPage({ params }: PageProps) {
   const { locale } = await params;
+  setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "contact_page" });
 
   /**

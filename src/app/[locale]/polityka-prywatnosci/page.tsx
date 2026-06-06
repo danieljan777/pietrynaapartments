@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getTranslations , setRequestLocale} from "next-intl/server";
 import { CONTACT } from "../../../data/contact";
 import { Link } from "../../../i18n/navigation";
 import { getAlternates } from "../../../i18n/seo";
@@ -13,6 +13,7 @@ export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { locale } = await params;
+  setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "privacy_page" });
   return {
     title: t("meta_title"),
@@ -50,6 +51,7 @@ const PROCESSORS = [
 
 export default async function PolitykaPrywatnosciPage({ params }: PageProps) {
   const { locale } = await params;
+  setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "privacy_page" });
 
   return (

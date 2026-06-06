@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { Sparkles, Droplets, Sparkle } from "lucide-react";
-import { getTranslations } from "next-intl/server";
+import { getTranslations , setRequestLocale} from "next-intl/server";
 import { HeroParallax } from "../../../components/HeroParallax";
 import { RevealOnScroll } from "../../../components/RevealOnScroll";
 import { Link } from "../../../i18n/navigation";
@@ -16,6 +16,7 @@ export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { locale } = await params;
+  setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "offer_page" });
 
   return {
@@ -92,6 +93,7 @@ const FAQ_ITEMS = [
 
 export default async function OfertaPage({ params }: PageProps) {
   const { locale } = await params;
+  setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "offer_page" });
 
   // FAQPage JSON-LD — Krok 15 audytu SEO.

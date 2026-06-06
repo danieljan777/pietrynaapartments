@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getTranslations , setRequestLocale} from "next-intl/server";
 import { CONTACT } from "../../../data/contact";
 import { MowiaONas } from "../../../components/MowiaONas";
 import { RevealOnScroll } from "../../../components/RevealOnScroll";
@@ -14,6 +14,7 @@ export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { locale } = await params;
+  setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "terms_page" });
   return {
     title: t("meta_title"),
@@ -45,6 +46,7 @@ const richBold = {
 
 export default async function RegulaminPage({ params }: PageProps) {
   const { locale } = await params;
+  setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "terms_page" });
 
   return (

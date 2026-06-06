@@ -10,7 +10,7 @@ import {
   ChevronLeft,
   Check,
 } from "lucide-react";
-import { getTranslations } from "next-intl/server";
+import { getTranslations , setRequestLocale} from "next-intl/server";
 import { getListingBySlug, getReviews, normalizeRatingTo10 } from "../../../lib/hostify";
 import { BookingWidget } from "../../../components/BookingWidget";
 import { ApartmentMap } from "../../../components/ApartmentMap";
