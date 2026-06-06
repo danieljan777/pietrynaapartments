@@ -573,7 +573,7 @@ function GalleryTile({
         src={item.url}
         alt={item.caption || (index ? `${title} ${index}` : title)}
         fill
-        sizes={priority ? "(max-width: 768px) 100vw, 50vw" : "25vw"}
+        sizes={priority ? "(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 600px" : "(max-width: 768px) 50vw, 25vw"}
         priority={priority}
         // Quality 90 dla głównego zdjęcia hero (priority=true), 85 dla
         // miniaturek hero gridu i grid view. Hostify zwraca pełną rozdzielczość
