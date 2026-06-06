@@ -239,6 +239,11 @@ export default async function ApartamentPage({ params }: PageProps) {
               )}
             </ul>
 
+            {/* Booking Widget — tylko mobile, desktop ma go w prawej kolumnie */}
+            <div className="lg:hidden py-8 border-b border-brand-border">
+              <BookingWidget apartment={apartment} />
+            </div>
+
             <section
               aria-labelledby="apartament-opis"
               className="py-8 border-b border-brand-border"
@@ -396,8 +401,8 @@ export default async function ApartamentPage({ params }: PageProps) {
             </section>
           </article>
 
-          {/* Prawa kolumna — booking */}
-          <aside className="lg:col-span-1" aria-label="Rezerwacja">
+          {/* Prawa kolumna — booking (desktop only) */}
+          <aside className="lg:col-span-1 hidden lg:block" aria-label="Rezerwacja">
             <BookingWidget apartment={apartment} />
           </aside>
         </div>
