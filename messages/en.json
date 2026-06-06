@@ -4,7 +4,6 @@
     "lastUpdated": "2026-05-16",
     "note": "Faza 5 #46 — EN translations. Same key structure as pl.json. Incremental coverage during component refactoring."
   },
-
   "common": {
     "currency": "PLN",
     "phone": "Phone",
@@ -15,7 +14,6 @@
     "or_call": "or call",
     "open_in_maps": "Open in maps"
   },
-
   "navigation": {
     "apartment_1": "Apartment 1A",
     "apartment_2": "Apartment 1B",
@@ -28,7 +26,6 @@
     "aria_mobile_menu_open": "Open menu",
     "aria_mobile_menu_close": "Close menu"
   },
-
   "footer": {
     "description": "Luxury 100-square-metre apartments with private sauna and jacuzzi on Piotrkowska Street in Łódź. A home SPA experience you won't find in any hotel.",
     "copyright": "© {year} Pietryna Apartments. All rights reserved.",
@@ -45,12 +42,10 @@
     "social_aria_facebook": "Pietryna Apartments on Facebook (opens in new window)",
     "cookie_settings_button": "Cookie settings"
   },
-
   "test_mode_banner": {
     "label": "Notice about site testing phase",
     "description": "<bold>Test version</bold> — site under deployment, some features may not work fully. We confirm reservations by phone at <phoneLink></phoneLink>."
   },
-
   "errors": {
     "generic": "An error occurred. Please try again or contact us.",
     "network": "A network error occurred. Check your connection and try again.",
@@ -66,7 +61,6 @@
     "server_error_title": "Something went wrong",
     "server_error_message": "Something went wrong on our end. Please try refreshing the page."
   },
-
   "reservation": {
     "form": {
       "title": "Reservation details",
@@ -166,7 +160,6 @@
       "message": "Your payment is currently being verified by the bank. You'll receive the result by e-mail within a few minutes. You can safely close this page."
     }
   },
-
   "email_confirmation": {
     "subject": "Reservation confirmation — {apartmentName}, {checkin}",
     "preheader": "Your reservation has been confirmed. Check-in {checkin}, check-out {checkout}.",
@@ -211,7 +204,6 @@
     "footer_links_privacy": "Privacy policy",
     "footer_company_address_label": "Property address"
   },
-
   "email_refund": {
     "subject_full": "Refund processed for your booking — {apartmentName}",
     "subject_partial": "Partial refund processed — {apartmentName}",
@@ -241,7 +233,6 @@
     "text_info_body": "Refunds go back to the same payment method (card / BLIK / Przelewy24). Timing: 5-10 business days for cards, 1-3 days for BLIK / Przelewy24.",
     "text_check_bank": "If after 10 days you don't see the refund, please contact us."
   },
-
   "email_cancellation": {
     "subject": "Booking cancelled — {apartmentName}",
     "preheader": "Your booking has been cancelled, refund of {amount} {currency} initiated",
@@ -269,7 +260,6 @@
     "text_check_bank": "If after 10 days you don't see the refund, please contact us.",
     "text_future": "Thank you for your interest. We hope to host you again in the future."
   },
-
   "cookie_consent": {
     "title": "Your privacy matters to us",
     "description": "We use cookies to improve your browsing experience, analyse traffic and run marketing activities. Necessary cookies always work. The rest — only with your consent. More in our <policyLink>Cookie policy</policyLink>.",
@@ -291,19 +281,16 @@
     "button_reject_optional": "Reject all optional",
     "button_save": "Save choice"
   },
-
   "language_switcher": {
     "aria_label": "Change language",
     "pl_label": "Polski",
     "en_label": "English"
   },
-
   "home_hero": {
     "eyebrow": "Apartments · SPA · Rentals",
     "title_main": "Comfort. Luxury.",
     "title_ghost": "Pleasure."
   },
-
   "search": {
     "section_title": "Check availability",
     "section_subtitle": "Choose your dates and find apartments available for your stay.",
@@ -326,14 +313,12 @@
     "status_empty": "First pick the check-in date, then check-out.",
     "done": "Done"
   },
-
   "reviews": {
     "title": "Guest reviews",
     "rating_aria": "Rating: {rating} out of 10",
     "count_plural": "{count, plural, =1 {review} other {reviews}}",
     "no_comment_info": "Additionally, {count, plural, =1 {1 guest rated} other {# guests rated}} the apartment without leaving a comment."
   },
-
   "map": {
     "open_in_google_maps": "Open in Google Maps (new window)",
     "aria_label": "Location map — {name}",
@@ -341,11 +326,9 @@
     "reason_no_coords": "Map unavailable — missing coordinates.",
     "reason_temporary": "Map temporarily unavailable. Address available above."
   },
-
   "video": {
     "play_aria": "Play video: {title}"
   },
-
   "gallery": {
     "video_caption": "Virtual walk-through",
     "video_badge": "Video",
@@ -371,7 +354,6 @@
     "grid_open_image_aria": "Open photo {idx}: {caption}",
     "grid_open_video_aria": "Open video: {title}"
   },
-
   "booking_widget": {
     "recalculating": "calculating…",
     "other_fees": "Other fees",
@@ -381,7 +363,6 @@
     "date_empty": "—",
     "calendar_loading": "Loading calendar…"
   },
-
   "search_results": {
     "no_results_title": "No availability for the selected dates",
     "no_results_message": "We didn't find any apartment for <strong>{summary}</strong>.",
@@ -395,7 +376,6 @@
     "summary": "{checkinDate} – {checkoutDate} · {nights, plural, =1 {1 night} other {# nights}} · {guests, plural, =1 {1 guest} other {# guests}}",
     "nights_plural": "{count, plural, =1 {night} other {nights}}"
   },
-
   "apartment_card": {
     "price_from": "from {price} {currency}",
     "per_night": "/ night",
@@ -406,7 +386,6 @@
     "bathrooms": "{count, plural, =1 {bathroom} other {bathrooms}}",
     "area_unit": "{area} m²"
   },
-
   "features": {
     "eyebrow": "Amenities",
     "title": "What you'll find with us",
@@ -420,7 +399,6 @@
     "wifi_title": "WiFi",
     "wifi_desc": "Unlimited internet access helps you handle business matters and stay in touch with friends."
   },
-
   "testimonials": {
     "eyebrow": "Testimonials",
     "title": "What guests say",
@@ -430,11 +408,9 @@
     "t3_body": "My husband and I were among the first guests and we are deeply impressed. A wonderful apartment for a romantic evening for two. Jacuzzi, sauna — everything ultra-modern, intuitive to use, maximally relaxing. A homely atmosphere, comfort and ambience well worth the price. The view from the terrace alone makes it worth coming back many times. We recommend with a clear conscience.",
     "t4_body": "I've never encountered such professionalism anywhere else. From the very beginning — getting the keys, the walkthrough and instructions for all the \"gadgets\" (sauna light show, jacuzzi, fireplace, etc.) — through to the eventual check-out, my wife and I felt completely pampered. A beautifully designed apartment, comfortable in every corner. A great spot with direct access to Piotrkowska Street."
   },
-
   "schema": {
     "lodging_description": "Luxury 100 m² apartments with private sauna and jacuzzi on Piotrkowska 103/105 in Łódź. Home SPA in the heart of the city."
   },
-
   "home_page": {
     "meta_title": "Pietryna Apartments — Luxury apartments Piotrkowska Łódź",
     "meta_description": "Luxury 100 m² apartments on Piotrkowska Street, Łódź. A home SPA — sauna, jacuzzi. Book for a weekend or longer. Feel the luxury.",
@@ -470,7 +446,6 @@
     "cta_desc": "Check availability and call. Phone reservation — fast and safe.",
     "cta_button": "Call: {phone}"
   },
-
   "offer_page": {
     "meta_title": "Offer — Home SPA, sauna, jacuzzi",
     "meta_description": "The full offer of Pietryna Apartments — private Finnish sauna, jacuzzi, additional services. A home SPA in the heart of Łódź.",
@@ -498,7 +473,6 @@
     "cta_subtitle": "Choose an apartment with a home SPA and book your stay.",
     "cta_apt_1": "Apartment 1A — with sauna and jacuzzi",
     "cta_apt_2": "Apartment 1B — with sauna and jacuzzi",
-
     "faq_title": "Frequently asked questions",
     "faq_subtitle": "Everything you need to know about your stay at Pietryna Apartments.",
     "faq_q1": "Are the sauna and jacuzzi included in the price?",
@@ -514,7 +488,6 @@
     "faq_q6": "How can I cancel a reservation?",
     "faq_a6": "Free cancellation up to 14 days before arrival (full refund). Cancellation 7-14 days before: 50%. Less than 7 days: no refund. Details in the terms & conditions."
   },
-
   "reservation_page": {
     "meta_title": "Booking — {name}",
     "meta_description": "Book {name} on Piotrkowska Street in Łódź.",
@@ -529,7 +502,6 @@
     "price_failed_message": "Possible reasons: dates not available, minimum stay length not met, or a technical issue with Hostify. Return to the apartment page and select different dates.",
     "footer_disclaimer": "Payment is handled by Stripe — secure card processing. Your card details never reach our server. After payment you'll receive a confirmation e-mail."
   },
-
   "apartment_page": {
     "meta_title_template": "{name} — Pietryna Apartments",
     "breadcrumb_aria": "Breadcrumbs",
@@ -542,7 +514,6 @@
     "section_location": "Location",
     "map_error_fallback": "Map temporarily unavailable."
   },
-
   "cookies_page": {
     "meta_title": "Cookie policy",
     "meta_description": "Pietryna Apartments cookie policy — detailed information about which cookies we use, why, who processes them and how to manage them.",
@@ -622,7 +593,6 @@
     "s8_label_email": "E-mail",
     "s8_label_phone": "Phone"
   },
-
   "privacy_page": {
     "meta_title": "Privacy policy",
     "meta_description": "Pietryna Apartments privacy policy — GDPR-compliant information on personal data processing, recipients, retention periods and your rights.",
@@ -714,7 +684,6 @@
     "s10_title": "10. Changes to the policy",
     "s10_body": "We reserve the right to make changes to this policy. For significant changes (e.g. adding a new data recipient) we will notify you appropriately — via a banner on the site or an e-mail. Each change will be published with the date of update."
   },
-
   "terms_page": {
     "meta_title": "Terms",
     "meta_description": "Pietryna Apartments rental terms — booking and cancellation rules, check-in, deposit, contractual penalties, jacuzzi and sauna usage.",
@@ -806,7 +775,6 @@
     "lessor_regon": "REGON: 543370334",
     "lessor_represented": "represented by <b>Rafał Raurowicz – President of the Management Board</b>"
   },
-
   "about_page": {
     "meta_title": "About us — Pietryna Apartments",
     "meta_description": "Pietryna Apartments — luxury apartments 1A and 1B at Piotrkowska 103/105 in Łódź. Two twin 100 m² units with a private SPA: sauna and jacuzzi. Operator: CHILLINLODZ Sp. z o.o.",
@@ -835,7 +803,6 @@
     "cta_description": "Get in touch with us — we'll be happy to tell you more about the apartments, the neighbourhood, and help plan your perfect stay in Łódź.",
     "cta_button": "Contact us"
   },
-
   "contact_page": {
     "meta_title": "Contact",
     "meta_description": "Get in touch with Pietryna Apartments — phone {phone}, {email}, {street} in Łódź.",
@@ -847,11 +814,13 @@
     "section_address": "Address",
     "map_unavailable": "Map temporarily unavailable.",
     "form_title": "Send us a message",
-    "form_subtitle": "The form will open your default mail client with a pre-filled template.",
+    "form_subtitle": "Fill in the form and we will reply within 24 hours.",
     "form_name_label": "Name",
     "form_email_label": "E-mail",
     "form_message_label": "Message",
     "form_submit": "Send",
-    "form_disclaimer": "In iteration 1, the form uses the mailto: protocol — in a future iteration it will be connected to an API with reCAPTCHA verification."
+    "form_sending": "Sending…",
+    "form_success_title": "Message sent!",
+    "form_success_body": "Thank you for getting in touch. We will reply within 24 hours."
   }
 }

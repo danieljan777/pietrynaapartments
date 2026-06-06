@@ -4,7 +4,6 @@
     "lastUpdated": "2026-05-16",
     "note": "Faza 5 #46 — struktura PL z namespaces. Pełne pokrycie w trakcie inkrementalnego refactoringu komponentów."
   },
-
   "common": {
     "currency": "PLN",
     "phone": "Telefon",
@@ -15,7 +14,6 @@
     "or_call": "lub zadzwoń",
     "open_in_maps": "Otwórz w mapie"
   },
-
   "navigation": {
     "apartment_1": "Apartament 1A",
     "apartment_2": "Apartament 1B",
@@ -28,7 +26,6 @@
     "aria_mobile_menu_open": "Otwórz menu",
     "aria_mobile_menu_close": "Zamknij menu"
   },
-
   "footer": {
     "description": "Luksusowe 100-metrowe apartamenty z prywatną sauną i jacuzzi przy ulicy Piotrkowskiej w Łodzi. Domowe SPA, którego nie znajdziesz w żadnym hotelu.",
     "copyright": "© {year} Pietryna Apartments. Wszelkie prawa zastrzeżone.",
@@ -45,12 +42,10 @@
     "social_aria_facebook": "Pietryna Apartments na Facebooku (otwiera w nowym oknie)",
     "cookie_settings_button": "Ustawienia cookies"
   },
-
   "test_mode_banner": {
     "label": "Informacja o fazie testowej strony",
     "description": "<bold>Wersja testowa</bold> — strona w trakcie wdrażania, niektóre funkcje mogą nie działać w pełni. Rezerwacje potwierdzamy telefonicznie pod numerem <phoneLink></phoneLink>."
   },
-
   "errors": {
     "generic": "Wystąpił błąd. Spróbuj ponownie lub skontaktuj się z nami.",
     "network": "Wystąpił błąd sieciowy. Sprawdź połączenie i spróbuj ponownie.",
@@ -66,7 +61,6 @@
     "server_error_title": "Wystąpił problem",
     "server_error_message": "Coś poszło nie tak po naszej stronie. Spróbuj odświeżyć stronę."
   },
-
   "reservation": {
     "form": {
       "title": "Dane do rezerwacji",
@@ -166,7 +160,6 @@
       "message": "Twoja płatność jest obecnie weryfikowana przez bank. Wynik otrzymasz w ciągu kilku minut na adres e-mail. Możesz spokojnie zamknąć tę stronę."
     }
   },
-
   "email_confirmation": {
     "subject": "Potwierdzenie rezerwacji — {apartmentName}, {checkin}",
     "preheader": "Twoja rezerwacja została potwierdzona. Zameldowanie {checkin}, wymeldowanie {checkout}.",
@@ -211,7 +204,6 @@
     "footer_links_privacy": "Polityka prywatności",
     "footer_company_address_label": "Adres obiektu"
   },
-
   "email_admin": {
     "subject": "[REZERWACJA] {apartmentName} · {checkin} → {checkout} · {amount} {currency}",
     "preheader": "Nowa rezerwacja od {customerName} ({customerEmail})",
@@ -245,7 +237,6 @@
     "text_hostify_test": "ℹ TEST MODE — Hostify pominięty (kalendarz wolny, sk_test_…).",
     "text_hostify_failed": "⚠ HOSTIFY FAIL — UTWÓRZ RĘCZNIE! Płatność OK w Stripe, ale rezerwacja Hostify NIE została utworzona. Kalendarz wolny — ryzyko double-booking."
   },
-
   "email_refund": {
     "subject_full": "Zwrot środków za rezerwację — {apartmentName}",
     "subject_partial": "Częściowy zwrot środków — {apartmentName}",
@@ -275,7 +266,6 @@
     "text_info_body": "Zwrot trafia na tę samą metodę płatności (karta / BLIK / Przelewy24). Czas: 5-10 dni roboczych dla kart, 1-3 dni dla BLIK/Przelewy24.",
     "text_check_bank": "Jeśli po 10 dniach nie widzisz zwrotu, skontaktuj się z nami."
   },
-
   "email_cancellation": {
     "subject": "Anulacja rezerwacji — {apartmentName}",
     "preheader": "Twoja rezerwacja została anulowana, zwrot {amount} {currency}",
@@ -303,7 +293,6 @@
     "text_check_bank": "Jeśli po 10 dniach nie widzisz zwrotu, skontaktuj się z nami.",
     "text_future": "Dziękujemy za zainteresowanie. Mamy nadzieję jeszcze Cię gościć w przyszłości."
   },
-
   "email_cancellation_admin": {
     "subject": "[ANULACJA] {apartmentName} · {checkin} → {checkout} · -{amount} {currency}",
     "preheader": "Klient {customerName} anulował rezerwację, refund {amount} {currency}",
@@ -336,7 +325,6 @@
     "text_section_reservation": "ANULOWANA REZERWACJA",
     "text_warning": "⚠ ANULUJ TEŻ W HOSTIFY! Refund w Stripe NIE zwalnia kalendarza."
   },
-
   "email_refund_admin": {
     "subject_full": "[ZWROT] {apartmentName} · pełny zwrot {amount} {currency}",
     "subject_partial": "[ZWROT] {apartmentName} · częściowy {amount} {currency}",
@@ -371,7 +359,6 @@
     "text_section_refund": "ZWROT",
     "text_warning": "⚠ SPRAWDŹ HOSTIFY: Jeśli rezerwacja była utworzona, anuluj lub zaktualizuj notatkę."
   },
-
   "cookie_consent": {
     "title": "Twoja prywatność jest dla nas ważna",
     "description": "Używamy plików cookies, aby ułatwić korzystanie ze strony, analizować ruch i prowadzić działania marketingowe. Niezbędne cookies działają zawsze. Pozostałe — tylko za Twoją zgodą. Więcej w <policyLink>Polityce cookies</policyLink>.",
@@ -393,19 +380,16 @@
     "button_reject_optional": "Odrzuć wszystkie opcjonalne",
     "button_save": "Zapisz wybór"
   },
-
   "language_switcher": {
     "aria_label": "Zmień język",
     "pl_label": "Polski",
     "en_label": "English"
   },
-
   "home_hero": {
     "eyebrow": "Apartamenty · SPA · Wynajem",
     "title_main": "Komfort. Luksus.",
     "title_ghost": "Przyjemność."
   },
-
   "search": {
     "section_title": "Sprawdź dostępność",
     "section_subtitle": "Wybierz daty i sprawdź wolne apartamenty na Twój termin.",
@@ -428,14 +412,12 @@
     "status_empty": "Wybierz najpierw datę zameldowania, potem wymeldowania.",
     "done": "Gotowe"
   },
-
   "reviews": {
     "title": "Opinie naszych gości",
     "rating_aria": "Ocena: {rating} na 10",
     "count_plural": "{count, plural, =1 {opinia} few {opinie} many {opinii} other {opinii}}",
     "no_comment_info": "Dodatkowo {count, plural, =1 {1 gość ocenił} other {# gości oceniło}} apartament bez zostawiania komentarza."
   },
-
   "map": {
     "open_in_google_maps": "Otwórz w Google Maps (nowe okno)",
     "aria_label": "Mapa lokalizacji — {name}",
@@ -443,11 +425,9 @@
     "reason_no_coords": "Mapa niedostępna — brak współrzędnych.",
     "reason_temporary": "Mapa tymczasowo niedostępna. Adres dostępny powyżej."
   },
-
   "video": {
     "play_aria": "Odtwórz film: {title}"
   },
-
   "gallery": {
     "video_caption": "Wirtualny spacer",
     "video_badge": "Wideo",
@@ -473,7 +453,6 @@
     "grid_open_image_aria": "Otwórz zdjęcie {idx}: {caption}",
     "grid_open_video_aria": "Otwórz wideo: {title}"
   },
-
   "booking_widget": {
     "recalculating": "przeliczanie…",
     "other_fees": "Inne opłaty",
@@ -483,7 +462,6 @@
     "date_empty": "—",
     "calendar_loading": "Ładowanie kalendarza…"
   },
-
   "search_results": {
     "no_results_title": "Brak dostępności w wybranym terminie",
     "no_results_message": "Nie znaleźliśmy żadnego apartamentu na <strong>{summary}</strong>.",
@@ -497,7 +475,6 @@
     "summary": "{checkinDate} – {checkoutDate} · {nights, plural, =1 {1 noc} few {# noce} many {# nocy} other {# nocy}} · {guests, plural, =1 {1 gość} other {# gości}}",
     "nights_plural": "{count, plural, =1 {noc} few {noce} many {nocy} other {nocy}}"
   },
-
   "apartment_card": {
     "price_from": "od {price} {currency}",
     "per_night": "/ noc",
@@ -508,7 +485,6 @@
     "bathrooms": "{count, plural, =1 {łazienka} other {łazienki}}",
     "area_unit": "{area} m²"
   },
-
   "features": {
     "eyebrow": "Wyposażenie",
     "title": "Co u nas znajdziesz?",
@@ -522,7 +498,6 @@
     "wifi_title": "WiFi",
     "wifi_desc": "Dostęp do Internetu bez limitów pomoże Ci załatwić sprawy biznesowe i skontaktować się ze znajomymi."
   },
-
   "testimonials": {
     "eyebrow": "Referencje",
     "title": "Mówią o nas",
@@ -532,11 +507,9 @@
     "t3_body": "Byliśmy tam z mężem jednymi z pierwszych gości i jesteśmy pod ogromnym wrażeniem. Super apartament do spędzenia romantycznego wieczoru we dwoje. Jacuzzi, sauna – wszystko mega nowoczesne, intuicyjne w obsłudze, na maxa relaksujące. Atmosfera domowa, wygoda i klimat wart swojej ceny. Dla super widoku z tarasu warto tam wybrać się jeszcze nie jeden raz. Polecamy z czystym sumieniem.",
     "t4_body": "Jeszcze nigdzie nie spotkałem się z takim profesjonalizmem. Od samego początku, już od momentu otrzymania kluczy, poprzez oprowadzenie i instrukcje dotyczące uruchamiania poszczególnych „bajerów” — gry świateł w saunie, jacuzzi, kominka itp., na późniejszym wymeldowaniu kończąc czuliśmy się z żoną bardzo dopieszczeni. Świetnie designersko urządzone mieszkanie, wygodne w każdym zakątku. Świetna miejscówka z bezpośrednim wyjściem na ulicę Piotrkowską."
   },
-
   "schema": {
     "lodging_description": "Luksusowe apartamenty 100 m² z prywatną sauną i jacuzzi przy Piotrkowskiej 103/105 w Łodzi. Domowe SPA w sercu miasta."
   },
-
   "home_page": {
     "meta_title": "Pietryna Apartments — Luksusowe apartamenty Piotrkowska Łódź",
     "meta_description": "Luksusowe 100-metrowe apartamenty przy Piotrkowskiej. Łódź. Domowe SPA — sauna, jacuzzi. Wynajmij na weekend lub dłużej. Poczuj się luksusowo.",
@@ -572,7 +545,6 @@
     "cta_desc": "Sprawdź dostępność i zadzwoń. Rezerwacja telefonicznie — szybko i bezpiecznie.",
     "cta_button": "Zadzwoń: {phone}"
   },
-
   "offer_page": {
     "meta_title": "Oferta — Domowe SPA, sauna, jacuzzi",
     "meta_description": "Pełna oferta Pietryna Apartments — prywatna sauna fińska, jacuzzi, dodatkowe usługi. Domowe SPA w sercu Łodzi.",
@@ -600,7 +572,6 @@
     "cta_subtitle": "Wybierz apartament z domowym SPA i zarezerwuj swój pobyt.",
     "cta_apt_1": "Apartament 1A — z sauną i jacuzzi",
     "cta_apt_2": "Apartament 1B — z sauną i jacuzzi",
-
     "faq_title": "Najczęściej zadawane pytania",
     "faq_subtitle": "Wszystko co warto wiedzieć o pobycie w Pietryna Apartments.",
     "faq_q1": "Czy sauna i jacuzzi są wliczone w cenę?",
@@ -616,7 +587,6 @@
     "faq_q6": "Jak mogę anulować rezerwację?",
     "faq_a6": "Bezpłatna anulacja do 14 dni przed przyjazdem (pełen zwrot). Anulacja 7-14 dni przed: 50%. Mniej niż 7 dni: bez zwrotu. Szczegóły w regulaminie."
   },
-
   "reservation_page": {
     "meta_title": "Rezerwacja — {name}",
     "meta_description": "Zarezerwuj {name} przy Piotrkowskiej w Łodzi.",
@@ -631,7 +601,6 @@
     "price_failed_message": "Możliwe przyczyny: terminy nie są dostępne, minimalna długość pobytu nie została spełniona, lub problem techniczny po stronie Hostify. Wróć do strony apartamentu i wybierz inne daty.",
     "footer_disclaimer": "Płatność realizowana przez Stripe — bezpieczne przetwarzanie kart. Twoje dane karty nigdy nie trafiają na nasz serwer. Po opłaceniu otrzymasz e-mail potwierdzający rezerwację."
   },
-
   "apartment_page": {
     "meta_title_template": "{name} — Pietryna Apartments",
     "breadcrumb_aria": "Okruszki",
@@ -644,7 +613,6 @@
     "section_location": "Lokalizacja",
     "map_error_fallback": "Mapa tymczasowo niedostępna."
   },
-
   "cookies_page": {
     "meta_title": "Polityka cookies",
     "meta_description": "Polityka plików cookies Pietryna Apartments — szczegółowa informacja o tym, jakie cookies stosujemy, w jakim celu, kto je przetwarza i jak nimi zarządzać.",
@@ -724,7 +692,6 @@
     "s8_label_email": "E-mail",
     "s8_label_phone": "Telefon"
   },
-
   "privacy_page": {
     "meta_title": "Polityka prywatności",
     "meta_description": "Polityka prywatności Pietryna Apartments — zgodne z RODO informacje o przetwarzaniu danych osobowych, odbiorcach, okresach przechowywania i Twoich prawach.",
@@ -816,7 +783,6 @@
     "s10_title": "10. Zmiany polityki",
     "s10_body": "Zastrzegamy sobie prawo do wprowadzania zmian w niniejszej polityce. Przy istotnych zmianach (np. dodanie nowego odbiorcy danych) powiadomimy Cię w sposób odpowiedni — przez baner na stronie lub wiadomość e-mail. Każda zmiana będzie publikowana wraz z datą aktualizacji."
   },
-
   "terms_page": {
     "meta_title": "Regulamin",
     "meta_description": "Regulamin najmu Pietryna Apartments — zasady rezerwacji, anulacji, zameldowania, kaucji, kar umownych oraz korzystania z jacuzzi i sauny.",
@@ -908,7 +874,6 @@
     "lessor_regon": "REGON: 543370334",
     "lessor_represented": "reprezentowana przez <b>Rafała Raurowicza – Prezesa Zarządu</b>"
   },
-
   "about_page": {
     "meta_title": "O nas — Pietryna Apartments",
     "meta_description": "Pietryna Apartments — luksusowe apartamenty 1A i 1B na Piotrkowskiej 103/105 w Łodzi. Dwa bliźniacze 100-metrowe lokale z prywatnym SPA: sauną i jacuzzi. Operator: CHILLINLODZ Sp. z o.o.",
@@ -937,7 +902,6 @@
     "cta_description": "Skontaktuj się z nami — chętnie opowiemy więcej o apartamentach, okolicy i pomożemy zaplanować idealny pobyt w Łodzi.",
     "cta_button": "Skontaktuj się z nami"
   },
-
   "contact_page": {
     "meta_title": "Kontakt",
     "meta_description": "Skontaktuj się z Pietryna Apartments — telefon {phone}, {email}, {street} w Łodzi.",
@@ -949,11 +913,13 @@
     "section_address": "Adres",
     "map_unavailable": "Mapa tymczasowo niedostępna.",
     "form_title": "Wyślij wiadomość",
-    "form_subtitle": "Formularz otworzy domyślnego klienta poczty z gotowym szablonem.",
+    "form_subtitle": "Wypełnij formularz, a odpiszemy w ciągu 24 godzin.",
     "form_name_label": "Imię",
     "form_email_label": "E-mail",
     "form_message_label": "Wiadomość",
     "form_submit": "Wyślij",
-    "form_disclaimer": "Formularz w iteracji 1 wykorzystuje protokół mailto: — w przyszłej iteracji zostanie podpięty pod API z weryfikacją reCAPTCHA."
+    "form_sending": "Wysyłanie…",
+    "form_success_title": "Wiadomość wysłana!",
+    "form_success_body": "Dziękujemy za kontakt. Odpiszemy w ciągu 24 godzin."
   }
 }

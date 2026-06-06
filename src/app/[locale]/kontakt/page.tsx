@@ -5,6 +5,7 @@ import { ApartmentMap } from "../../../components/ApartmentMap";
 import { ErrorBoundary } from "../../../components/ErrorBoundary";
 import { MapFallback } from "../../../components/MapFallback";
 import { RevealOnScroll } from "../../../components/RevealOnScroll";
+import { ContactForm } from "../../../components/ContactForm";
 import { CONTACT } from "../../../data/contact";
 import { getListings } from "../../../lib/hostify";
 import { getAlternates } from "../../../i18n/seo";
@@ -247,7 +248,7 @@ export default async function KontaktPage({ params }: PageProps) {
           </div>
         </RevealOnScroll>
 
-        {/* Statyczny formularz (mailto:) */}
+        {/* Formularz kontaktowy — wysyłka przez API /api/contact + SMTP */}
         <RevealOnScroll>
           <section aria-labelledby="kontakt-form-heading" className="mt-20 max-w-2xl mx-auto">
             <h2 id="kontakt-form-heading" className="text-3xl text-brand-primary text-center">
@@ -256,74 +257,7 @@ export default async function KontaktPage({ params }: PageProps) {
             <p className="mt-3 text-center text-sm text-neutral-500">
               {t("form_subtitle")}
             </p>
-
-            <form
-              method="get"
-              action={`mailto:${CONTACT.email}`}
-              encType="text/plain"
-              className="mt-8 space-y-5"
-              aria-describedby="form-disclaimer"
-            >
-              <div>
-                <label
-                  htmlFor="kontakt-name"
-                  className="block text-sm font-medium text-neutral-700 mb-1"
-                >
-                  {t("form_name_label")}
-                </label>
-                <input
-                  type="text"
-                  id="kontakt-name"
-                  name="Imie"
-                  autoComplete="given-name"
-                  required
-                  className="w-full rounded-md border border-brand-border px-4 py-2.5 text-sm focus:outline-none focus:border-brand-accent focus:ring-1 focus:ring-brand-accent"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="kontakt-email"
-                  className="block text-sm font-medium text-neutral-700 mb-1"
-                >
-                  {t("form_email_label")}
-                </label>
-                <input
-                  type="email"
-                  id="kontakt-email"
-                  name="Email"
-                  autoComplete="email"
-                  required
-                  className="w-full rounded-md border border-brand-border px-4 py-2.5 text-sm focus:outline-none focus:border-brand-accent focus:ring-1 focus:ring-brand-accent"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="kontakt-message"
-                  className="block text-sm font-medium text-neutral-700 mb-1"
-                >
-                  {t("form_message_label")}
-                </label>
-                <textarea
-                  id="kontakt-message"
-                  name="Wiadomosc"
-                  required
-                  rows={5}
-                  className="w-full rounded-md border border-brand-border px-4 py-2.5 text-sm focus:outline-none focus:border-brand-accent focus:ring-1 focus:ring-brand-accent resize-none"
-                />
-              </div>
-              <button
-                type="submit"
-                className="w-full rounded-sm bg-brand-accent px-8 py-3 text-sm font-medium text-white transition-all hover:bg-brand-accent-hover"
-              >
-                {t("form_submit")}
-              </button>
-            </form>
-            <p
-              id="form-disclaimer"
-              className="mt-4 text-xs text-neutral-400 text-center"
-            >
-              {t("form_disclaimer")}
-            </p>
+            <ContactForm />
           </section>
         </RevealOnScroll>
       </div>
