@@ -479,7 +479,7 @@ export async function POST(req: Request) {
     const { userRow, voucher } = insertUserAndVoucher();
     userIdForBooking = userRow.id;
     voucherCodeForMetadata = voucher.code;
-    voucherPercentForMetadata = voucher.percentage;
+    voucherPercentForMetadata = voucher.percentage ?? undefined;
     welcomeFlowJustCreated = true;
 
     // Session cookie — klient natychmiast zalogowany, po sukcesie /rezerwacja/sukces
@@ -492,14 +492,14 @@ export async function POST(req: Request) {
       to: body.customerEmail,
       firstName,
       voucherCode: voucher.code,
-      voucherPercentage: voucher.percentage,
+      voucherPercentage: voucher.percentage ?? 0,
     }).catch((e) =>
       console.error("[create-intent] welcome email failed:", e)
     );
 
     console.log(
       `[create-intent] new user ${userIdForBooking} created (${body.customerEmail}) ` +
-        `with welcome voucher ${voucher.code} (-${voucher.percentage}%) auto-applied`
+        `with welcome voucher ${voucher.code} (-${voucher.percentage ?? 0}%) auto-applied`
     );
   } else if (currentUser) {
     // ── Ścieżka B: zalogowany user ────────────────────────────────
@@ -531,9 +531,9 @@ export async function POST(req: Request) {
       const auto = getActiveVoucherForUser(currentUser.id);
       if (auto) {
         voucherCodeForMetadata = auto.code;
-        voucherPercentForMetadata = auto.percentage;
+        voucherPercentForMetadata = auto.percentage ?? undefined;
         console.log(
-          `[create-intent] auto-applied active voucher ${auto.code} (-${auto.percentage}%) ` +
+          `[create-intent] auto-applied active voucher ${auto.code} (-${auto.percentage ?? 0}%) ` +
             `for user ${currentUser.id}`
         );
       }

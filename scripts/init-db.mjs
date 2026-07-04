@@ -272,6 +272,79 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_vouchers_status ON vouchers(status);
 `);
 
+// ── MIGRACJA: vouchers → v2 schema (admin vouchers cockpit, 2026-07-04) ─
+//
+// Dodaje kolumny: sequential_number, type, amount_gr, recipient_name, note,
+// created_by_admin, created_by_admin_email, used_for_booking_id.
+// Zmienia: user_id NOT NULL → nullable (admin vouchery bez przypisania),
+//          status dodaje 'cancelled', percentage → nullable (fixed vouchers).
+//
+// SQLite NIE obsługuje ALTER COLUMN ani DROP CONSTRAINT — jedyna opcja to
+// rename + recreate + copy + drop.
+// Istniejące dane zostają skopiowane: type='percentage', amount_gr=NULL,
+// sequential_number=0 (placeholder), recipient/note/admin = NULL.
+{
+  const cols = db.prepare("PRAGMA table_info(vouchers)").all();
+  const hasSeqNum = cols.some((c) => c.name === "sequential_number");
+  if (!hasSeqNum) {
+    console.log("[init-db] Migration: vouchers → v2 schema...");
+    db.exec(`ALTER TABLE vouchers RENAME TO vouchers_legacy_v1;`);
+    db.exec(`
+      CREATE TABLE vouchers (
+        id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+        sequential_number     INTEGER NOT NULL DEFAULT 0,
+        user_id               INTEGER,
+        code                  TEXT UNIQUE NOT NULL COLLATE NOCASE,
+        type                  TEXT NOT NULL DEFAULT 'percentage'
+                              CHECK (type IN ('percentage', 'fixed')),
+        percentage            INTEGER
+                              CHECK (percentage IS NULL OR (percentage > 0 AND percentage <= 100)),
+        amount_gr             INTEGER
+                              CHECK (amount_gr IS NULL OR amount_gr >= 100),
+        status                TEXT NOT NULL DEFAULT 'active'
+                              CHECK (status IN ('active', 'used', 'expired', 'cancelled')),
+        recipient_name        TEXT,
+        note                  TEXT,
+        created_by_admin      INTEGER NOT NULL DEFAULT 0,
+        created_by_admin_email TEXT,
+        expires_at            TEXT,
+        used_at               TEXT,
+        used_for_pi           TEXT,
+        used_for_booking_id   TEXT,
+        created_at            TEXT NOT NULL DEFAULT (datetime('now')),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+      );
+    `);
+    db.exec(`
+      INSERT INTO vouchers (
+        id, sequential_number, user_id, code, type, percentage, amount_gr,
+        status, recipient_name, note, created_by_admin, created_by_admin_email,
+        expires_at, used_at, used_for_pi, used_for_booking_id, created_at
+      )
+      SELECT
+        id, 0, user_id, code, 'percentage', percentage, NULL,
+        status, NULL, NULL, 0, NULL,
+        expires_at, used_at, used_for_pi, NULL, created_at
+      FROM vouchers_legacy_v1;
+    `);
+    db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_vouchers_user_id ON vouchers(user_id);
+      CREATE INDEX IF NOT EXISTS idx_vouchers_code ON vouchers(code);
+      CREATE INDEX IF NOT EXISTS idx_vouchers_status ON vouchers(status);
+      DROP TABLE vouchers_legacy_v1;
+    `);
+    console.log("[init-db] Migration: vouchers v2 done.");
+  }
+}
+
+// ── Tabela: voucher_sequence (sekwencer numerów dla admin voucherów) ──
+db.exec(`
+  CREATE TABLE IF NOT EXISTS voucher_sequence (
+    year     INTEGER PRIMARY KEY,
+    last_seq INTEGER NOT NULL DEFAULT 0
+  );
+`);
+
 // ── Tabela: password_resets (Voucher system #53 — port z chillin) ─
 //
 // Reset hasła przez email (32-znakowy URL-safe token). W URL:
@@ -303,6 +376,13 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets(user_id);
   CREATE INDEX IF NOT EXISTS idx_password_resets_token ON password_resets(code_or_token);
   CREATE INDEX IF NOT EXISTS idx_password_resets_expires ON password_resets(expires_at);
+`);
+
+// Re-create indexes for vouchers (idempotentne — IF NOT EXISTS)
+db.exec(`
+  CREATE INDEX IF NOT EXISTS idx_vouchers_user_id ON vouchers(user_id);
+  CREATE INDEX IF NOT EXISTS idx_vouchers_code ON vouchers(code);
+  CREATE INDEX IF NOT EXISTS idx_vouchers_status ON vouchers(status);
 `);
 
 console.log("[init-db] Schema verified. Tables:");

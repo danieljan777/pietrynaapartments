@@ -62,8 +62,8 @@ export function createWelcomeVoucherForUser(userId: number): VoucherRow {
     try {
       const result = db
         .prepare(
-          `INSERT INTO vouchers (user_id, code, percentage, status)
-           VALUES (?, ?, ?, 'active')`
+          `INSERT INTO vouchers (user_id, code, type, percentage, status, sequential_number, created_by_admin)
+           VALUES (?, ?, 'percentage', ?, 'active', 0, 0)`
         )
         .run(userId, code, WELCOME_VOUCHER_PERCENTAGE);
       return db
@@ -172,13 +172,14 @@ export interface VoucherValidation {
     | "wrong_user"
     | "already_used"
     | "expired"
+    | "cancelled"
     | "amount_too_low";
   voucher?: VoucherRow;
-  /** Procent zniżki — z bazy, nie z requestu. */
-  percentage?: number;
-  /** Kwota zniżki w PLN (zaokrąglona do groszy → liczba całkowita PLN). */
+  /** Procent zniżki — dla type='percentage'. Null dla fixed. */
+  percentage?: number | null;
+  /** Kwota zniżki w PLN. */
   discountAmount?: number;
-  /** Kwota końcowa po zniżce. */
+  /** Kwota końcowa po zniżce w PLN. */
   finalAmount?: number;
 }
 
@@ -187,12 +188,14 @@ export interface VoucherValidation {
  *
  * Sprawdza KOLEJNO:
  *   1. Czy kod istnieje
- *   2. Czy należy do tego usera (nie można użyć cudzego)
- *   3. Czy nie jest już użyty
+ *   2. Czy należy do tego usera (user_id=null → anonimowy, każdy może użyć)
+ *   3. Czy nie jest już użyty / anulowany
  *   4. Czy nie wygasł
  *   5. Czy kwota jest sensowna (>0)
  *
- * Wartość discount = round(amount * percentage / 100).
+ * Kwota discount:
+ *   percentage → round(amount * pct / 100)
+ *   fixed      → min(amount_gr / 100, amount)
  */
 export function validateVoucher(
   code: string,
@@ -202,11 +205,16 @@ export function validateVoucher(
   const voucher = findVoucherByCode(code);
   if (!voucher) return { valid: false, reason: "not_found" };
 
-  if (voucher.user_id !== userId) {
+  // Jeśli voucher jest przypisany do konkretnego usera — tylko ten user może go użyć.
+  // user_id=null = bez przypisania (anonymous/named) — każdy zalogowany może użyć.
+  if (voucher.user_id !== null && voucher.user_id !== userId) {
     return { valid: false, reason: "wrong_user" };
   }
   if (voucher.status === "used") {
     return { valid: false, reason: "already_used", voucher };
+  }
+  if (voucher.status === "cancelled") {
+    return { valid: false, reason: "cancelled", voucher };
   }
   if (voucher.status === "expired") {
     return { valid: false, reason: "expired", voucher };
@@ -221,7 +229,13 @@ export function validateVoucher(
     return { valid: false, reason: "amount_too_low", voucher };
   }
 
-  const discountAmount = Math.round((amount * voucher.percentage) / 100);
+  let discountAmount: number;
+  if (voucher.type === "fixed") {
+    // amount_gr w groszach → przelicz na PLN, ogranicz do kwoty rezerwacji
+    discountAmount = Math.min((voucher.amount_gr ?? 0) / 100, amount);
+  } else {
+    discountAmount = Math.round((amount * (voucher.percentage ?? 0)) / 100);
+  }
   const finalAmount = Math.max(1, amount - discountAmount);
 
   return {
@@ -231,6 +245,26 @@ export function validateVoucher(
     discountAmount,
     finalAmount,
   };
+}
+
+// ── Formatowanie (do użytku w cockpit i stronach publicznych) ──────────
+
+export function formatVoucherValue(
+  v: Pick<VoucherRow, "type" | "percentage" | "amount_gr">
+): string {
+  if (v.type === "fixed") {
+    const pln = ((v.amount_gr ?? 0) / 100).toLocaleString("pl-PL", {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    });
+    return `${pln} zł`;
+  }
+  return `${v.percentage ?? 0}%`;
+}
+
+export function formatSeqNumber(seqNumber: number, createdAt: string): string {
+  const year = new Date(createdAt).getFullYear();
+  return `V-${year}-${String(seqNumber).padStart(3, "0")}`;
 }
 
 /**

@@ -116,7 +116,7 @@ export async function POST(req: NextRequest) {
     to: email,
     firstName,
     voucherCode: voucher.code,
-    voucherPercentage: voucher.percentage,
+    voucherPercentage: voucher.percentage ?? 0,
   }).catch((e) => console.error("[register] welcome email failed:", e));
 
   return NextResponse.json({

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { Ticket, Sparkles, CheckCircle2, Clock, ArrowRight } from "lucide-react";
+import { Ticket, Sparkles, CheckCircle2, Clock, ArrowRight, Ban } from "lucide-react";
 import { Link } from "../../../../i18n/navigation";
 import { getCurrentUser } from "../../../../lib/auth";
 import {
   listVouchersWithBookingForUser,
+  formatVoucherValue,
   type VoucherWithBooking,
 } from "../../../../lib/voucher";
 import { CopyVoucherCode } from "../../../../components/CopyVoucherCode";
@@ -85,6 +86,7 @@ function VoucherCard({ voucher }: VoucherCardProps) {
   const isActive = voucher.status === "active";
   const isUsed = voucher.status === "used";
   const isExpired = voucher.status === "expired";
+  const isCancelled = voucher.status === "cancelled";
 
   return (
     <article
@@ -102,13 +104,17 @@ function VoucherCard({ voucher }: VoucherCardProps) {
               ? "bg-brand-accent/15 text-brand-accent"
               : isUsed
                 ? "bg-emerald-50 text-emerald-600"
-                : "bg-neutral-100 text-neutral-400"
+                : isCancelled
+                  ? "bg-red-50 text-red-400"
+                  : "bg-neutral-100 text-neutral-400"
           }`}
         >
           {isActive ? (
             <Sparkles size={18} aria-hidden="true" />
           ) : isUsed ? (
             <CheckCircle2 size={18} aria-hidden="true" />
+          ) : isCancelled ? (
+            <Ban size={18} aria-hidden="true" />
           ) : (
             <Clock size={18} aria-hidden="true" />
           )}
@@ -128,13 +134,13 @@ function VoucherCard({ voucher }: VoucherCardProps) {
             <StatusBadge status={voucher.status} />
           </div>
 
-          {/* Procent zniżki */}
+          {/* Wartość vouchera */}
           <p
             className={`text-xl font-light mb-2 ${
               isActive ? "text-brand-accent" : "text-neutral-400"
             }`}
           >
-            -{voucher.percentage}%
+            -{formatVoucherValue(voucher)}
           </p>
 
           {/* Meta info — zależne od statusu */}
@@ -203,21 +209,22 @@ function VoucherCard({ voucher }: VoucherCardProps) {
 }
 
 interface StatusBadgeProps {
-  status: "active" | "used" | "expired";
+  status: "active" | "used" | "expired" | "cancelled";
 }
 
 function StatusBadge({ status }: StatusBadgeProps) {
   const styles = {
-    active:
-      "bg-emerald-50 text-emerald-700 ring-emerald-200",
+    active: "bg-emerald-50 text-emerald-700 ring-emerald-200",
     used: "bg-neutral-100 text-neutral-600 ring-neutral-200",
     expired: "bg-red-50 text-red-700 ring-red-200",
+    cancelled: "bg-orange-50 text-orange-700 ring-orange-200",
   } as const;
 
   const labels = {
     active: "Aktywny",
     used: "Wykorzystany",
     expired: "Wygasł",
+    cancelled: "Anulowany",
   } as const;
 
   return (

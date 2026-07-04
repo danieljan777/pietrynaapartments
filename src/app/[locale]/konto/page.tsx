@@ -87,7 +87,7 @@ export default async function AccountDashboardPage({ searchParams }: PageProps) 
         <WelcomeBanner
           firstName={user.firstName}
           voucherCode={activeVoucher?.code}
-          voucherPercentage={activeVoucher?.percentage}
+          voucherPercentage={activeVoucher?.percentage ?? undefined}
         />
       )}
 
@@ -173,7 +173,7 @@ function WelcomeBanner({
 interface ActiveVoucherCardProps {
   voucher: {
     code: string;
-    percentage: number;
+    percentage: number | null;
     expires_at: string | null;
   };
 }
@@ -203,7 +203,7 @@ function ActiveVoucherCard({ voucher }: ActiveVoucherCardProps) {
           <CopyVoucherCode code={voucher.code} />
         </div>
         <p className="text-3xl font-light text-brand-accent">
-          -{voucher.percentage}%
+          -{voucher.percentage ?? "?"}%
         </p>
       </div>
 

@@ -62,18 +62,29 @@ export interface UserRow {
 }
 
 /**
- * Voucher rabatowy — welcome (-5%) tworzony przy rejestracji lub przy
- * checkboxie "Utwórz konto" w formularzu rezerwacji. Status active → used.
+ * Voucher rabatowy — welcome (-5%) tworzony przy rejestracji lub przez admina
+ * w cockpit. Status active → used / cancelled.
+ *
+ * Schema v2 (2026-07-04): user_id nullable (admin-created anonymous/named vouchers),
+ * type ('percentage' | 'fixed'), admin fields, sequential_number, cancelled status.
  */
 export interface VoucherRow {
   id: number;
-  user_id: number;
+  sequential_number: number;
+  user_id: number | null;   // null = bez przypisania (anonymous/named admin voucher)
   code: string;
-  percentage: number;
-  status: "active" | "used" | "expired";
+  type: "percentage" | "fixed";
+  percentage: number | null; // null dla fixed-type
+  amount_gr: number | null;  // null dla percentage-type, grosze dla fixed
+  status: "active" | "used" | "expired" | "cancelled";
+  recipient_name: string | null;
+  note: string | null;
+  created_by_admin: number;          // 0 = system (welcome), 1 = admin cockpit
+  created_by_admin_email: string | null;
   expires_at: string | null;
   used_at: string | null;
   used_for_pi: string | null;
+  used_for_booking_id: string | null;
   created_at: string;
 }
 

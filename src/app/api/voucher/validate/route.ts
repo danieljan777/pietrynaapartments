@@ -93,6 +93,8 @@ function friendlyReason(reason?: string): string {
       return "Ten voucher nie należy do Twojego konta";
     case "already_used":
       return "Ten voucher został już wykorzystany";
+    case "cancelled":
+      return "Ten voucher został anulowany";
     case "expired":
       return "Ten voucher wygasł";
     case "amount_too_low":

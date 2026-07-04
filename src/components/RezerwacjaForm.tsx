@@ -103,7 +103,7 @@ interface RezerwacjaFormProps {
    */
   activeVoucher?: {
     code: string;
-    percentage: number;
+    percentage: number | null;
   } | null;
 }
 
@@ -253,7 +253,7 @@ export function RezerwacjaForm({
     : 0;
 
   const discountValue = willGetDiscount
-    ? Math.round(quote.total * discountPercent) / 100
+    ? Math.round(quote.total * (discountPercent ?? 0)) / 100
     : 0;
   const totalAfterDiscount = quote.total - discountValue;
 
