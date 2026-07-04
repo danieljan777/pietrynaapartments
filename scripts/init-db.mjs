@@ -385,6 +385,79 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_vouchers_status ON vouchers(status);
 `);
 
+// ── Tabela: offers ─────────────────────────────────────────────────────────
+//
+// Oferty indywidualne tworzone przez cockpit. Cockpit ZAPISUJE, pietryna
+// tylko CZYTA (lib/offers.ts). Cena, daty i apartament są źródłem prawdy —
+// webhook Stripe tylko oznacza status='paid' i tworzy rezerwację w Hostify.
+//
+// Wszystkie kwoty w groszach (integer). Status lifecycle:
+//   active → paid (po płatności), cancelled (admin), expired (po expires_at).
+db.exec(`
+  CREATE TABLE IF NOT EXISTS offers (
+    id                       INTEGER PRIMARY KEY AUTOINCREMENT,
+    token                    TEXT UNIQUE NOT NULL,
+    sequential_number        INTEGER NOT NULL,
+    status                   TEXT NOT NULL DEFAULT 'active'
+                             CHECK (status IN ('active','paid','expired','cancelled')),
+    apartment_id             TEXT NOT NULL,
+    apartment_slug           TEXT NOT NULL,
+    apartment_name           TEXT NOT NULL,
+    checkin                  TEXT NOT NULL,
+    checkout                 TEXT NOT NULL,
+    nights                   INTEGER NOT NULL,
+    guests                   INTEGER NOT NULL,
+    regular_nightly_avg_gr   INTEGER NOT NULL DEFAULT 0,
+    regular_accommodation_gr INTEGER NOT NULL DEFAULT 0,
+    promo_nightly_gr         INTEGER NOT NULL DEFAULT 0,
+    promo_accommodation_gr   INTEGER NOT NULL DEFAULT 0,
+    cleaning_fee_gr          INTEGER NOT NULL DEFAULT 0,
+    extras_json              TEXT,
+    extras_total_gr          INTEGER NOT NULL DEFAULT 0,
+    regular_total_gr         INTEGER NOT NULL DEFAULT 0,
+    promo_total_gr           INTEGER NOT NULL,
+    currency                 TEXT NOT NULL DEFAULT 'PLN',
+    customer_first_name      TEXT NOT NULL DEFAULT '',
+    customer_last_name       TEXT NOT NULL DEFAULT '',
+    customer_email           TEXT NOT NULL DEFAULT '',
+    customer_phone           TEXT,
+    company_name             TEXT,
+    nip                      TEXT,
+    address_line1            TEXT,
+    address_line2            TEXT,
+    postal_code              TEXT,
+    city                     TEXT,
+    country                  TEXT DEFAULT 'PL',
+    invoice_requested        INTEGER NOT NULL DEFAULT 0,
+    note                     TEXT,
+    blocked                  INTEGER NOT NULL DEFAULT 0,
+    expires_at               TEXT,
+    booking_id               TEXT,
+    stripe_session_id        TEXT,
+    paid_at                  TEXT,
+    paid_by_name             TEXT,
+    paid_by_email            TEXT,
+    created_by_admin_email   TEXT,
+    created_at               TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at               TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_offers_token ON offers(token);
+  CREATE INDEX IF NOT EXISTS idx_offers_status ON offers(status);
+  CREATE INDEX IF NOT EXISTS idx_offers_created ON offers(created_at);
+  CREATE INDEX IF NOT EXISTS idx_offers_booking ON offers(booking_id);
+`);
+
+// ── Tabela: offer_sequence ─────────────────────────────────────────────────
+//
+// Sekwencyjny numer oferty per rok (OFF-YYYY-NNN). Osobna tabela zamiast
+// MAX(id)+1 — odporna na anulowania i luki.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS offer_sequence (
+    year     INTEGER PRIMARY KEY,
+    last_seq INTEGER NOT NULL DEFAULT 0
+  );
+`);
+
 console.log("[init-db] Schema verified. Tables:");
 const tables = db
   .prepare(
@@ -400,12 +473,17 @@ const paidCount = db.prepare("SELECT COUNT(*) AS n FROM bookings WHERE status = 
 const userCount = db.prepare("SELECT COUNT(*) AS n FROM users").get().n;
 const voucherCount = db.prepare("SELECT COUNT(*) AS n FROM vouchers").get().n;
 const resetCount = db.prepare("SELECT COUNT(*) AS n FROM password_resets").get().n;
+const offerCount = db.prepare("SELECT COUNT(*) AS n FROM offers").get().n;
+const offerActiveCount = db.prepare("SELECT COUNT(*) AS n FROM offers WHERE status = 'active'").get().n;
 console.log(
   `[init-db] Current state: ${webhookCount} webhook events, ${bookingsCount} bookings ` +
     `(${draftCount} draft, ${paidCount} paid)`
 );
 console.log(
   `[init-db]                ${userCount} users, ${voucherCount} vouchers, ${resetCount} active resets`
+);
+console.log(
+  `[init-db]                ${offerCount} offers (${offerActiveCount} active)`
 );
 
 db.close();

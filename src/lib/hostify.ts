@@ -1394,6 +1394,115 @@ export async function getCalendar(
   }
 }
 
+/**
+ * Check if a listing is fully available for a given date range.
+ * Returns `true` only when EVERY night between checkIn (inclusive) and
+ * checkOut (exclusive) has status === "available" in Hostify's calendar.
+ *
+ * Conservative on errors: a missing day or any blocked/booked day → false.
+ * Network failure → false (safer to hide than to overbook).
+ */
+export async function isAvailable(
+  listingId: string,
+  checkIn: string,
+  checkOut: string,
+): Promise<boolean> {
+  try {
+    const days = await getCalendar(listingId, checkIn, checkOut);
+    if (days.length === 0) return false;
+
+    const byDate = new Map(days.map((d) => [d.date, d.status]));
+    const start = new Date(checkIn + "T00:00:00");
+    const end = new Date(checkOut + "T00:00:00");
+    if (!(start < end)) return false;
+
+    const cur = new Date(start);
+    while (cur < end) {
+      const y = cur.getFullYear();
+      const m = String(cur.getMonth() + 1).padStart(2, "0");
+      const d = String(cur.getDate()).padStart(2, "0");
+      const key = `${y}-${m}-${d}`;
+      if (byDate.get(key) !== "available") return false;
+      cur.setDate(cur.getDate() + 1);
+    }
+    return true;
+  } catch (err) {
+    console.warn(
+      `[hostify] isAvailable failed for ${listingId} ${checkIn}→${checkOut}:`,
+      err,
+    );
+    return false;
+  }
+}
+
+/**
+ * Ustawia status kalendarza Hostify dla zakresu dat (PUT /calendar).
+ *
+ * Używane przez moduł „Oferty indywidualne":
+ *   - blokada terminu → status "unavailable"
+ *   - zdjęcie blokady przed utworzeniem rezerwacji w webhooku → "available"
+ *
+ * Zakres [startDate, endDate) — noce od check-in (włącznie) do check-out
+ * (wyłącznie). Hostify przyjmuje end_date jako ostatnią noc (dzień przed
+ * check-out), więc odejmujemy 1.
+ *
+ * Zwraca true gdy Hostify potwierdził sukces, false w każdym innym przypadku.
+ * NIE rzuca — blokada jest „best effort"; caller decyduje co zrobić z wynikiem.
+ */
+export async function setListingCalendarStatus(
+  listingId: string,
+  checkIn: string,
+  checkOut: string,
+  status: "available" | "unavailable",
+  note?: string,
+): Promise<boolean> {
+  if (!HOSTIFY_API_KEY) {
+    console.error("[hostify] setListingCalendarStatus: HOSTIFY_API_KEY empty");
+    return false;
+  }
+  // end_date = dzień przed check-out (ostatnia noc).
+  const lastNight = (() => {
+    const d = new Date(checkOut + "T00:00:00Z");
+    d.setUTCDate(d.getUTCDate() - 1);
+    return d.toISOString().slice(0, 10);
+  })();
+
+  const body: Record<string, unknown> = {
+    listing_id: Number(listingId),
+    start_date: checkIn,
+    end_date: lastNight,
+    status,
+  };
+  if (note) body.note = note;
+
+  try {
+    const res = await fetch(`${HOSTIFY_API_URL}/calendar`, {
+      method: "PUT",
+      headers: {
+        "x-api-key": HOSTIFY_API_KEY,
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || (data as { success?: boolean })?.success === false) {
+      console.error(
+        `[hostify] setListingCalendarStatus FAILED ${res.status}: listing=${listingId} ` +
+          `${checkIn}→${lastNight} status=${status} resp=${JSON.stringify(data).slice(0, 200)}`,
+      );
+      return false;
+    }
+    console.log(
+      `[hostify] calendar status set: listing=${listingId} ${checkIn}→${lastNight} → ${status}`,
+    );
+    return true;
+  } catch (e) {
+    console.error("[hostify] setListingCalendarStatus exception:", e);
+    return false;
+  }
+}
+
 export interface CalculatedPrice {
   /** Suma kosztu noclegów (bez sprzątania, bez dodatków). */
   accommodation: number;

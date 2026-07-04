@@ -23,7 +23,14 @@ import {
 } from "../../../../lib/bookings";
 import { markVoucherUsed } from "../../../../lib/voucher";
 import type { Locale } from "../../../../i18n/routing";
-import { createReservation as createHostifyReservation } from "../../../../lib/hostify";
+import {
+  createReservation as createHostifyReservation,
+  setListingCalendarStatus,
+} from "../../../../lib/hostify";
+import {
+  getOfferByToken,
+  markOfferPaid,
+} from "../../../../lib/offers";
 
 /**
  * Helper: TEST MODE detection przez prefix klucza Stripe.
@@ -165,6 +172,163 @@ type HandlerResult =
   | { status: "ok" }
   | { status: "skipped"; reason: string }
   | { status: "error"; reason: string };
+
+/**
+ * Obsługa `checkout.session.completed` dla OFERT INDYWIDUALNYCH.
+ *
+ * Wywoływana gdy `session.metadata.offerToken` jest obecny — odróżnia
+ * płatność za ofertę od zwykłej rezerwacji.
+ *
+ * Działanie:
+ *   1. markOfferPaid — oferta → status 'paid'.
+ *   2. Jeśli offer.blocked → setListingCalendarStatus → 'available' (zdejmuje
+ *      ręczną blokadę terminu zanim Hostify dostanie rezerwację).
+ *   3. tryCreateHostifyReservation — tworzy rezerwację w Hostify.
+ *   4. Email do admina z wynikiem Hostify.
+ *   5. NIE wysyłamy klientowi zwykłego emailu potwierdzenia rezerwacji
+ *      (klient dostał paragon z Stripe; w przyszłości można dodać dedykowany mail).
+ */
+async function handleOfferCheckoutCompleted(
+  session: Stripe.Checkout.Session,
+  meta: RawBookingMetadata,
+  offerToken: string,
+): Promise<HandlerResult> {
+  if (session.payment_status !== "paid") {
+    return {
+      status: "skipped",
+      reason: `payment_status=${session.payment_status}`,
+    };
+  }
+
+  const customerEmail =
+    meta.customerEmail ||
+    session.customer_email ||
+    session.customer_details?.email ||
+    undefined;
+
+  if (!customerEmail) {
+    console.error(`[stripe webhook] offer ${offerToken}: missing customer email`);
+    return { status: "skipped", reason: "no customer email" };
+  }
+
+  const sessionId = typeof session.id === "string" ? session.id : "";
+  const paymentIntentId =
+    typeof session.payment_intent === "string"
+      ? session.payment_intent
+      : (session.payment_intent as Stripe.PaymentIntent | null)?.id ?? "";
+
+  // ── 1. Pobierz ofertę (by sprawdzić blocked) ────────────────────
+  let offer: ReturnType<typeof getOfferByToken>;
+  try {
+    offer = getOfferByToken(offerToken);
+  } catch (e) {
+    console.error(`[stripe webhook] offer ${offerToken}: getOfferByToken failed:`, e);
+    return { status: "error", reason: `getOfferByToken: ${(e as Error).message}` };
+  }
+  if (!offer) {
+    console.error(`[stripe webhook] offer ${offerToken}: not found in DB`);
+    // Idempotentnie — może oferta istniała ale DB się posypała. Zwróć error
+    // żeby Stripe retry'ował, ale NIE brakujący rekord jest blokerem (może
+    // już była opłacona w poprzednim attempt).
+    return { status: "error", reason: `offer ${offerToken} not found` };
+  }
+
+  // ── 2. markOfferPaid (idempotentne) ─────────────────────────────
+  try {
+    markOfferPaid(
+      offerToken,
+      meta.bookingId ?? null,
+      sessionId,
+      meta.customerName ?? null,
+      customerEmail,
+    );
+    console.log(`[stripe webhook] offer ${offerToken} marked as paid`);
+  } catch (e) {
+    const msg = (e as Error).message;
+    console.error(`[stripe webhook] markOfferPaid failed for ${offerToken}:`, e);
+    return { status: "error", reason: `markOfferPaid: ${msg}` };
+  }
+
+  // ── 3. Zdjęcie blokady kalendarza (gdy termin był blocked) ──────
+  if (offer.blocked && meta.apartmentId) {
+    const unblocked = await setListingCalendarStatus(
+      meta.apartmentId,
+      offer.checkin,
+      offer.checkout,
+      "available",
+      "offer paid — unblocking",
+    );
+    if (!unblocked) {
+      console.error(
+        `[stripe webhook] offer ${offerToken}: calendar unblock FAILED — continuing anyway`,
+      );
+    } else {
+      console.log(`[stripe webhook] offer ${offerToken}: calendar unblocked`);
+    }
+  }
+
+  // ── 4. Rezerwacja w Hostify ──────────────────────────────────────
+  let hostifyOpts: AdminEmailHostifyOpts;
+  if (isStripeTestMode()) {
+    hostifyOpts = { hostifyStatus: "skipped_test" };
+    console.log(`[stripe webhook] TEST MODE — skipping Hostify for offer ${offerToken}`);
+  } else {
+    const hostifyResult = await tryCreateHostifyReservation(meta, customerEmail);
+    if (hostifyResult.ok) {
+      hostifyOpts = {
+        hostifyStatus: "ok",
+        hostifyReservationId: hostifyResult.reservationId,
+      };
+      console.log(
+        `[stripe webhook] Hostify OK for offer ${offerToken} — id=${hostifyResult.reservationId}`,
+      );
+    } else {
+      hostifyOpts = { hostifyStatus: "failed", hostifyError: hostifyResult.error };
+      console.error(
+        `[stripe webhook] Hostify FAILED for offer ${offerToken}:`,
+        hostifyResult.error,
+      );
+    }
+  }
+
+  // ── 5. Email do admina ───────────────────────────────────────────
+  const adminAddress = process.env.EMAIL_ADMIN;
+  if (adminAddress) {
+    try {
+      const bookingData = {
+        customerName: meta.customerName,
+        customerEmail,
+        customerPhone: meta.customerPhone ?? "",
+        apartmentName: getApartmentName(meta.apartmentSlug),
+        apartmentSlug: meta.apartmentSlug,
+        checkin: typeof meta.checkin === "string" ? meta.checkin : "",
+        checkout: typeof meta.checkout === "string" ? meta.checkout : "",
+        guests: meta.guests,
+        nights: meta.nights,
+        total: meta.totalGr / 100,
+        currency: meta.currency,
+        sessionId,
+      };
+      const adminMail = bookingNotificationEmail(
+        { ...bookingData, customerName: `[OFERTA] ${bookingData.customerName}` },
+        hostifyOpts,
+      );
+      await sendEmail({
+        to: adminAddress,
+        subject: adminMail.subject,
+        html: adminMail.html,
+        text: adminMail.text,
+      });
+      console.log(
+        `[stripe webhook] admin email sent for offer ${offerToken} PI=${paymentIntentId}`,
+      );
+    } catch (err) {
+      console.error(`[stripe webhook] admin email failed for offer ${offerToken}:`, err);
+    }
+  }
+
+  return { status: "ok" };
+}
 
 /**
  * Obsługa `checkout.session.completed` — wysyła maile potwierdzające.
@@ -926,7 +1090,19 @@ export async function POST(req: Request) {
         return NextResponse.json({ received: true, skipped: "no metadata" });
       }
 
-      const result = await handleCheckoutCompleted(session, meta);
+      // ── Routing: oferta indywidualna vs zwykła rezerwacja ──────────
+      // `offerToken` jest dodawany do session.metadata poza kanonicznym
+      // schematem w /api/offer/create-checkout-session. Jego obecność
+      // decyduje o ścieżce handlera.
+      const offerToken =
+        typeof session.metadata?.offerToken === "string"
+          ? session.metadata.offerToken
+          : null;
+
+      const result = offerToken
+        ? await handleOfferCheckoutCompleted(session, meta, offerToken)
+        : await handleCheckoutCompleted(session, meta);
+
       if (result.status === "ok") {
         markEventProcessed(event.id, "ok");
       } else if (result.status === "skipped") {
