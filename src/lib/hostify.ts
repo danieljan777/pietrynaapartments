@@ -68,7 +68,9 @@ const SLUG_TO_EVIDENCJA_NUMBER: Record<string, string> = {
  */
 const SLUG_TO_YOUTUBE_ID: Record<string, string> = {
   "apartament-1": "HCme9R_zIgU",
-  "apartament-2": "CD7MGgpgfdg",
+  // apartament-2: wideoprezentacja usunieta na zyczenie (2026-08-14).
+  // Aby ja przywrocic, odkomentuj linie ponizej:
+  // "apartament-2": "CD7MGgpgfdg",
 };
 
 /**

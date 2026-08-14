@@ -120,7 +120,6 @@ export const apartments: Listing[] = [
     bedrooms: 2,
     bathrooms: 1,
     area: 100,
-    youtubeId: "CD7MGgpgfdg",
     coverImage: "/images/apartment-2/cover.webp",
     basePrice: 550,
     cleaningFee: 150,
