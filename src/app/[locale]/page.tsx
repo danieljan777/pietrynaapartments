@@ -72,7 +72,7 @@ const SPA_CARDS = [
   {
     titleKey: "spa_card_sauna_title" as const,
     descKey: "spa_card_sauna_desc" as const,
-    image: "/images/apartment-1/sauna.webp",
+    image: "/images/apartment-2/sauna.webp",
   },
   {
     titleKey: "spa_card_jacuzzi_title" as const,
@@ -82,7 +82,7 @@ const SPA_CARDS = [
   {
     titleKey: "spa_card_bathroom_title" as const,
     descKey: "spa_card_bathroom_desc" as const,
-    image: "/images/apartment-1/lazienka.webp",
+    image: "/images/apartment-2/lazienka.webp",
   },
 ];
 

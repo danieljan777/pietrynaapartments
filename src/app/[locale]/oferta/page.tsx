@@ -40,7 +40,7 @@ export async function generateMetadata({
 const SECTIONS = [
   {
     icon: Sparkles,
-    image: "/images/apartment-1/sauna.webp",
+    image: "/images/apartment-2/sauna.webp",
     titleKey: "section_sauna_title" as const,
     textKey: "section_sauna_text" as const,
     bulletKeys: [
@@ -64,7 +64,7 @@ const SECTIONS = [
   },
   {
     icon: Sparkle,
-    image: "/images/apartment-1/lazienka.webp",
+    image: "/images/apartment-2/lazienka.webp",
     titleKey: "section_extras_title" as const,
     textKey: "section_extras_text" as const,
     bulletKeys: [
@@ -121,7 +121,7 @@ export default async function OfertaPage({ params }: PageProps) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
       />
       <HeroParallax
-        imageSrc="/images/apartment-1/sauna.webp"
+        imageSrc="/images/apartment-2/sauna.webp"
         className="relative flex min-h-[50vh] items-center justify-center overflow-hidden bg-neutral-100 pt-20"
       >
         <h1 className="text-4xl md:text-5xl font-light text-white tracking-tight">
