@@ -1076,9 +1076,61 @@ function stripHtml(s?: string | null): string {
     .trim();
 }
 
+/**
+ * Mapowanie slug → liczba lokalnych zdjęć w `public/images/{folder}/`
+ * (pliki ponumerowane: 1.jpg, 2.jpg, ..., N.jpg).
+ *
+ * KONTEKST (2026-08-02, zgłoszenie Daniela — "zdjęcia zamieniły się
+ * miejscami"): Hostify aktualnie zwraca PUSTE `photos[]` dla obu listingów
+ * Pietryny — jedyne co dostajemy to pojedynczy `thumbnail_file` na listing,
+ * i ten był przypisany w panelu Hostify do ODWROTNEGO apartamentu (P103A
+ * pokazywał wnętrze P103B i na odwrót). Efekt: galeria na stronie
+ * apartamentu pokazywała złe zdjęcie w hero + tylko 1 zdjęcie zamiast
+ * pełnej galerii.
+ *
+ * Rozwiązanie: lokalny override galerii (ten sam wzorzec co
+ * SLUG_TO_COVER_IMAGE / SLUG_TO_DESCRIPTION) — używamy ręcznie
+ * zweryfikowanych zdjęć z `public/images/`, PEŁNY priorytet nad Hostify,
+ * niezależnie od tego co (poprawnie lub błędnie) zwraca API.
+ *
+ * TODO (Daniel): niezależnie od tego overrideu, popraw przypisanie zdjęć
+ * w panelu Hostify (P103A/P103B), żeby kalendarz/ceny/ewentualna
+ * synchronizacja kanałów (Airbnb/Booking) też pokazywały właściwe zdjęcia.
+ */
+const SLUG_TO_LOCAL_PHOTO_COUNT: Record<string, number> = {
+  "apartament-1": 28,
+  "apartament-2": 15,
+};
+
+/** Folder w `public/images/` dla danego sluga (konwencja: bez polskiego "a"). */
+const SLUG_TO_IMAGE_FOLDER: Record<string, string> = {
+  "apartament-1": "apartment-1",
+  "apartament-2": "apartment-2",
+};
+
+/**
+ * Zwraca lokalną galerię zdjęć dla danego sluga (jeśli zdefiniowana).
+ * Pusta tablica gdy slug nieznany — caller wtedy używa danych z Hostify.
+ */
+function getLocalGalleryImages(
+  slug: string
+): { url: string; caption?: string }[] {
+  const count = SLUG_TO_LOCAL_PHOTO_COUNT[slug];
+  const folder = SLUG_TO_IMAGE_FOLDER[slug];
+  if (!count || !folder) return [];
+  return Array.from({ length: count }, (_, i) => ({
+    url: `/images/${folder}/${i + 1}.jpg`,
+  }));
+}
+
 /** Convert a Hostify raw listing to our app's Listing shape. */
 function toListing(raw: HostifyListingRaw): Listing {
-  const images: { url: string; caption?: string }[] =
+  // Slug obliczony WCZEŚNIE (przed images) — potrzebny do local override.
+  const slug =
+    HOSTIFY_ID_TO_SLUG[String(raw.id)] ||
+    slugify(raw.name || raw.nickname || `apartament-${raw.id}`);
+
+  const hostifyImages: { url: string; caption?: string }[] =
     raw.photos && raw.photos.length > 0
       ? raw.photos
           .map((p) => ({
@@ -1089,6 +1141,12 @@ function toListing(raw: HostifyListingRaw): Listing {
       : raw.thumbnail_file
         ? [{ url: raw.thumbnail_file }]
         : [];
+
+  // Lokalny override (patrz komentarz przy SLUG_TO_LOCAL_PHOTO_COUNT) ma
+  // priorytet nad Hostify — dopóki dane w panelu Hostify nie zostaną
+  // poprawione i wzbogacone o pełne `photos[]`.
+  const localImages = getLocalGalleryImages(slug);
+  const images = localImages.length > 0 ? localImages : hostifyImages;
 
   const longDesc = stripHtml(
     raw.description?.summary || raw.description?.space || ""
@@ -1108,11 +1166,6 @@ function toListing(raw: HostifyListingRaw): Listing {
         .map(translateAmenity)
     )
   );
-
-  // Użyj slug z mapy HOSTIFY_ID_TO_SLUG (jeśli znany), inaczej slugify z nazwy.
-  const slug =
-    HOSTIFY_ID_TO_SLUG[String(raw.id)] ||
-    slugify(raw.name || raw.nickname || `apartament-${raw.id}`);
 
   // Lokalny override opisu (jeśli zdefiniowany dla tego sluga w
   // SLUG_TO_DESCRIPTION) ma priorytet nad opisem z Hostify.
