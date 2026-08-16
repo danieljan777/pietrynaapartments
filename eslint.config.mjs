@@ -31,6 +31,10 @@ const eslintConfig = [
       "_legacy-wordpress/**",
       "_uploads/**",
       "_recon/**",
+      // Worktree'y Claude Code — robocze KOPIE repo (stary stan kodu).
+      // Bez tego `npm run lint` zglasza bledy z nieaktualnych plikow, co od
+      // 2026-08-14 TWARDO blokuje deploy (bramka ESLint w scripts/deploy.sh).
+      ".claude/**",
     ],
   },
 ];

@@ -101,6 +101,17 @@ else
   fail "TypeScript ma błędy — napraw przed deploy"
 fi
 
+# ESLint — od 2026-08-14 build na serwerze ma `eslint.ignoreDuringBuilds: true`
+# (OOM przy etapie lintowania), więc TA bramka jest jedynym miejscem, w którym
+# lint w ogóle się wykonuje. Nie usuwaj jej bez zdjęcia flagi w next.config.ts.
+echo "ESLint check..."
+if npm run lint --silent > /tmp/eslint-pietryna-output.log 2>&1; then
+  ok "ESLint czysty"
+else
+  tail -30 /tmp/eslint-pietryna-output.log
+  fail "ESLint ma błędy — napraw przed deploy"
+fi
+
 if [ -n "$(git status --porcelain)" ]; then
   warn "Masz uncommitted changes lokalnie:"
   git status --short
@@ -220,7 +231,7 @@ rm -rf .next/
 # Twardy limit sterty V8. Bez niego Node rosnie az OOM killer ubije proces
 # (objaw: "Killed" bez stack trace). 2048 MB miesci sie w limicie LVE vh.pl.
 # Jesli build nadal pada — obniz do 1536, a gdy hosting ma wiecej RAM, podnies.
-export NODE_OPTIONS="--max-old-space-size=2048"
+export NODE_OPTIONS="--max-old-space-size=1536"
 npm run build 2>&1 | tail -15
 EOF
 

@@ -36,6 +36,37 @@ const nextConfig: NextConfig = {
    * ROLLBACK gdyby style się sypały: usunąć tę linię `experimental` → deploy.
    */
   /**
+   * POMINIĘCIE TYPE-CHECKU I LINTU W BUILDZIE (2026-08-14, druga iteracja).
+   *
+   * Po ograniczeniu równoległości renderów build przeszedł kompilację
+   * ("Compiled successfully in 13.1s"), ale został ubity przez OOM na
+   * NASTĘPNYM etapie: "Linting and checking validity of types". `tsc`
+   * i ESLint budują pełny graf typów całego projektu w pamięci — na
+   * współdzielonym hostingu to osobny, bardzo wysoki szczyt zużycia.
+   *
+   * ⚠ WARUNEK BEZPIECZEŃSTWA — to NIE jest wyciszanie błędów.
+   * Next dokumentuje wprost: "It does not run TypeScript and suppress
+   * errors, it bypasses the check entirely. If disabled, be sure you are
+   * running type checks as part of your build or deploy process."
+   *
+   * U nas ten warunek jest spełniony: `scripts/deploy.sh` krok 1/6 uruchamia
+   * LOKALNIE `npx tsc --noEmit` oraz `npm run lint` i TWARDO przerywa deploy
+   * przy jakimkolwiek błędzie. Nic nie trafia na serwer bez przejścia obu
+   * bramek — one po prostu wykonują się na maszynie, która ma na to RAM.
+   *
+   * ⚠ KONSEKWENCJA: ręczne `npm run build` na serwerze, z pominięciem
+   * deploy.sh, NIE sprawdzi typów. Buduj wyłącznie przez `bash scripts/deploy.sh`.
+   *
+   * ROLLBACK: usunąć sekcje `typescript` i `eslint` poniżej.
+   */
+  typescript: {
+    ignoreBuildErrors: true,
+  },
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
+
+  /**
    * LIMITY PAMIĘCI BUILDU (2026-08-14) — build padał na vh.pl z `Killed`
    * (SIGKILL od OOM killera) na etapie "Generating static pages (32/64)".
    *
