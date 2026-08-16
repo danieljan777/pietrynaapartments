@@ -217,6 +217,10 @@ fi
 echo ""
 echo "🔨 rm -rf .next/ + npm run build..."
 rm -rf .next/
+# Twardy limit sterty V8. Bez niego Node rosnie az OOM killer ubije proces
+# (objaw: "Killed" bez stack trace). 2048 MB miesci sie w limicie LVE vh.pl.
+# Jesli build nadal pada — obniz do 1536, a gdy hosting ma wiecej RAM, podnies.
+export NODE_OPTIONS="--max-old-space-size=2048"
 npm run build 2>&1 | tail -15
 EOF
 

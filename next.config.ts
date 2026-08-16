@@ -35,6 +35,36 @@ const nextConfig: NextConfig = {
    *
    * ROLLBACK gdyby style się sypały: usunąć tę linię `experimental` → deploy.
    */
+  /**
+   * LIMITY PAMIĘCI BUILDU (2026-08-14) — build padał na vh.pl z `Killed`
+   * (SIGKILL od OOM killera) na etapie "Generating static pages (32/64)".
+   *
+   * ROOT CAUSE: przy domyślnych ustawieniach Next dzieli 64 strony na
+   * ~3 workery (64 / staticGenerationMinPagesPerWorker=25), a każdy renderuje
+   * do 8 stron równolegle (staticGenerationMaxConcurrency=8) → nawet ~24
+   * jednoczesne rendery, każdy trzymający własny render Reacta + odpowiedzi
+   * z Hostify. Na współdzielonym hostingu z limitem LVE to przekracza RAM
+   * i kernel ubija proces — bez żadnego błędu w kodzie.
+   *
+   * EFEKT UBOCZNY, KTÓRY TO TEŻ NAPRAWIA: równoległe rendery waliły w Hostify
+   * jednocześnie → "429 Too Many Requests" na /listings i /reviews podczas
+   * buildu. Serializacja renderów rozkłada te zapytania w czasie.
+   *
+   * KOSZT: build jest wolniejszy (jeden worker, 2 strony naraz), ale kończy
+   * się sukcesem. Świadomy wybór — stabilność ponad czas buildu.
+   *
+   * ROLLBACK: usunąć całą sekcję `experimental` → wraca zachowanie domyślne.
+   */
+  experimental: {
+    // Wszystkie strony w JEDNYM workerze (64 < 1000) zamiast w trzech.
+    staticGenerationMinPagesPerWorker: 1000,
+    // Maks. 2 strony renderowane równolegle zamiast 8.
+    staticGenerationMaxConcurrency: 2,
+    // Jeden proces roboczy kompilacji.
+    cpus: 1,
+    // Zwalnia struktury webpacka między etapami — mniejszy szczyt pamięci.
+    webpackMemoryOptimizations: true,
+  },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "**.hostify.com" },
