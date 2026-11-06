@@ -52,6 +52,13 @@ function getTransporter(): Transporter {
     secure: port === 465,
     requireTLS: port !== 465,
     auth: { user, pass },
+    // Limity czasu (incydent 2026-11). Domyślne wartości nodemailera to
+    // 2 min na połączenie i 10 min bezczynności gniazda — zawieszony serwer
+    // SMTP trzymałby webhook Stripe w nieskończoność. Normalnie logowanie
+    // na mail.pietrynaapartments.pl trwa ~0,15 s.
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 20_000,
   });
 
   return cachedTransporter;

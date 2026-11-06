@@ -25,6 +25,8 @@ import { markVoucherUsed } from "../../../../lib/voucher";
 import type { Locale } from "../../../../i18n/routing";
 import {
   createReservation as createHostifyReservation,
+  findExistingHostifyReservation,
+  HostifyReservationError,
   setListingCalendarStatus,
 } from "../../../../lib/hostify";
 import {
@@ -43,53 +45,196 @@ import {
  * w runtime aplikacji `process.env.STRIPE_SECRET_KEY` jest zawsze aktualne.
  */
 function isStripeTestMode(): boolean {
-  return (process.env.STRIPE_SECRET_KEY || "").startsWith("sk_test_");
+  // sk_test_… (pełny klucz) i rk_test_… (klucz z ograniczeniami). Produkcja
+  // używa rk_live_…, więc samo "sk_test_" nie rozpoznałoby testowego rk_test_
+  // i webhook z testów zakładałby prawdziwe rezerwacje w Hostify.
+  return /^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY || "");
 }
 
-/**
- * Mapowanie cockpit-style reservation ID dla mała admina.
- * Hostify zwraca id jako number (np. 12345678), my przepuszczamy jako-is.
- * Zwracamy null gdy createReservation zwróci null (success ale bez id).
- */
-type HostifyAttemptResult =
-  | { ok: true; reservationId: string | number | null }
-  | { ok: false; error: string };
+type HostifyOutcome =
+  | { kind: "ok"; reservationId: string | number | null; reused: boolean }
+  | { kind: "skipped_test" }
+  /** transient=true → chwilowa awaria (5xx/429/timeout), Stripe ma ponowić. */
+  | { kind: "failed"; error: string; transient: boolean };
 
 /**
- * Wrapper na createHostifyReservation który łapie wyjątek i normalizuje wynik.
- * Webhook handler dostaje { ok, reservationId } albo { ok: false, error } i
- * na tej podstawie wybiera wariant maila admina + decyduje o return code.
+ * Doprowadza do sytuacji „rezerwacja jest w Hostify" — idempotentnie.
  *
- * KIEDY UŻYWAĆ: tylko w LIVE mode. W TEST MODE webhook OD RAZU wychodzi
- * z "skipped_test" bez wywoływania tego helpera.
+ * Kolejność:
+ *   1. TEST MODE (sk_test_/rk_test_) → pomijamy Hostify (jedna produkcyjna baza).
+ *   2. `lookupFirst` (ponowienie webhooka) → najpierw szukamy rezerwacji,
+ *      którą poprzednia próba mogła utworzyć mimo timeoutu / 504.
+ *   3. POST /reservations.
+ *   4. Po KAŻDYM błędzie jeszcze raz szukamy naszej rezerwacji — odpowiedź
+ *      "The period is not available" bywa skutkiem tego, że termin zajęła
+ *      właśnie nasza wcześniejsza próba.
+ *
+ * Nigdy nie rzuca. Wynik steruje mailem admina i odpowiedzią dla Stripe.
  */
-async function tryCreateHostifyReservation(
+async function ensureHostifyReservation(
   meta: RawBookingMetadata,
-  customerEmail: string
-): Promise<HostifyAttemptResult> {
+  customerEmail: string,
+  opts: { lookupFirst: boolean }
+): Promise<HostifyOutcome> {
+  if (isStripeTestMode()) return { kind: "skipped_test" };
+
   if (!meta.apartmentId) {
     return {
-      ok: false,
+      kind: "failed",
       error: "metadata.apartmentId is empty — cannot map to Hostify listing_id",
+      transient: false,
     };
   }
+  const checkin = typeof meta.checkin === "string" ? meta.checkin : "";
+  const checkout = typeof meta.checkout === "string" ? meta.checkout : "";
+  const lookup = () =>
+    findExistingHostifyReservation({
+      listingId: String(meta.apartmentId),
+      checkin,
+      checkout,
+      email: customerEmail,
+    });
+
+  if (opts.lookupFirst) {
+    const existing = await lookup();
+    if (existing !== null) return { kind: "ok", reservationId: existing, reused: true };
+  }
+
   try {
     const reservationId = await createHostifyReservation({
       listingId: meta.apartmentId,
-      checkin: typeof meta.checkin === "string" ? meta.checkin : "",
-      checkout: typeof meta.checkout === "string" ? meta.checkout : "",
+      checkin,
+      checkout,
       guests: meta.guests,
       name: meta.customerName || "Guest",
       email: customerEmail,
       phone: meta.customerPhone || "",
-      note: meta.customerNotes || "",
+      // Numer rezerwacji z naszej bazy na początku notatki — ekipa od razu
+      // widzi w Hostify, z której płatności pochodzi rezerwacja.
+      note: [meta.bookingId, meta.customerNotes].filter(Boolean).join(" · "),
       totalPricePln: meta.totalGr / 100,
     });
-    return { ok: true, reservationId };
+    return { kind: "ok", reservationId, reused: false };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return { ok: false, error: msg };
+    const error = err instanceof Error ? err.message : String(err);
+    const transient = err instanceof HostifyReservationError ? err.transient : true;
+    const existing = await lookup();
+    if (existing !== null) return { kind: "ok", reservationId: existing, reused: true };
+    return { kind: "failed", error, transient };
   }
+}
+
+/** HostifyOutcome → dane panelu statusu w mailu admina. */
+function toAdminHostifyOpts(outcome: HostifyOutcome): AdminEmailHostifyOpts {
+  if (outcome.kind === "ok") {
+    return { hostifyStatus: "ok", hostifyReservationId: outcome.reservationId };
+  }
+  if (outcome.kind === "skipped_test") return { hostifyStatus: "skipped_test" };
+  return {
+    hostifyStatus: "failed",
+    hostifyError: outcome.transient
+      ? `${outcome.error} — błąd chwilowy, system ponowi próbę automatycznie.`
+      : `${outcome.error} — błąd TRWAŁY, ponowienie nic nie da. Dodaj rezerwację w Hostify ręcznie albo skontaktuj się z gościem.`,
+  };
+}
+
+/** HostifyOutcome → wynik handlera (czy Stripe ma ponowić event). */
+function toHandlerResult(outcome: HostifyOutcome): HandlerResult {
+  if (outcome.kind !== "failed") return { status: "ok" };
+  return {
+    status: "error",
+    reason: `Hostify reservation failed: ${outcome.error}`,
+    retry: outcome.transient,
+  };
+}
+
+/** Krótki opis wyniku Hostify do logu podsumowania. */
+function describeOutcome(outcome: HostifyOutcome): string {
+  if (outcome.kind === "ok") {
+    return `OK id=${outcome.reservationId}${outcome.reused ? " (już istniała)" : ""}`;
+  }
+  if (outcome.kind === "skipped_test") return "pominięte (TEST MODE)";
+  return `FAIL ${outcome.transient ? "chwilowy" : "TRWAŁY"}: ${outcome.error}`;
+}
+
+/** Wysyła mail i zwraca opis wyniku do logu — nigdy nie rzuca. */
+async function sendAndDescribe(
+  enabled: boolean,
+  build: () => Parameters<typeof sendEmail>[0]
+): Promise<string> {
+  if (!enabled) return "pominięty";
+  try {
+    const messageId = await sendEmail(build());
+    return `wysłany ${messageId}`;
+  } catch (err) {
+    console.error("[stripe webhook] email FAILED:", err);
+    return `FAILED ${err instanceof Error ? err.message : String(err)}`;
+  }
+}
+
+/**
+ * Wspólna końcówka obsługi opłaconej rezerwacji (PaymentIntent i legacy
+ * Checkout Session): Hostify → maile → wynik dla Stripe.
+ *
+ * Incydent 2026-11 — co zmieniło się względem poprzedniej wersji:
+ *   - Hostify idzie PRZED mailami (rezerwacja jest ważniejsza niż powiadomienie),
+ *     a oba maile wysyłają się równolegle; awaria jednego nie blokuje drugiego.
+ *   - Mail do gościa idzie tylko przy PIERWSZYM przetworzeniu płatności
+ *     (`newlyPaid`) — wcześniej każde ponowienie Stripe wysyłało go od nowa.
+ *   - Mail do admina idzie przy pierwszym przetworzeniu i przy każdym wyniku
+ *     rozstrzygającym (sukces / trwała odmowa); ciche są tylko ponowienia po
+ *     błędzie chwilowym.
+ *   - Jedna linia podsumowania przez console.warn — trafia do stderr.log
+ *     (console.log NIE trafia tam na LSNode, dlatego wcześniej nie było śladu
+ *     wysyłki maili).
+ */
+async function finishPaidBooking(args: {
+  ref: string;
+  meta: RawBookingMetadata;
+  customerEmail: string;
+  bookingData: Parameters<typeof bookingConfirmationEmail>[0];
+  newlyPaid: boolean;
+}): Promise<HandlerResult> {
+  const { ref, meta, customerEmail, bookingData, newlyPaid } = args;
+
+  const outcome = await ensureHostifyReservation(meta, customerEmail, {
+    lookupFirst: !newlyPaid,
+  });
+  const hostifyOpts = toAdminHostifyOpts(outcome);
+
+  const adminAddress = process.env.EMAIL_ADMIN;
+  if (!adminAddress) {
+    console.warn("[stripe webhook] EMAIL_ADMIN not configured, skipping admin notification");
+  }
+  const sendAdmin =
+    Boolean(adminAddress) &&
+    (newlyPaid || !(outcome.kind === "failed" && outcome.transient));
+
+  const [clientEmail, adminEmail] = await Promise.all([
+    sendAndDescribe(newlyPaid, () => {
+      const m = bookingConfirmationEmail(bookingData, getCustomerLocale(meta));
+      return { to: customerEmail, subject: m.subject, html: m.html, text: m.text };
+    }),
+    sendAndDescribe(sendAdmin, () => {
+      const m = bookingNotificationEmail(bookingData, hostifyOpts);
+      return {
+        to: adminAddress as string,
+        subject: m.subject,
+        html: m.html,
+        text: m.text,
+        replyTo: customerEmail, // żeby reply szło wprost do klienta
+      };
+    }),
+  ]);
+
+  console.warn(
+    `[stripe webhook] PODSUMOWANIE ${meta.bookingId} (${ref}): ` +
+      `nowa_płatność=${newlyPaid ? "tak" : "nie (ponowienie)"} | ` +
+      `Hostify: ${describeOutcome(outcome)} | ` +
+      `mail gość: ${clientEmail} | mail admin: ${adminEmail}`
+  );
+
+  return toHandlerResult(outcome);
 }
 
 /**
@@ -147,11 +292,14 @@ function getCustomerLocale(meta: RawBookingMetadata): Locale {
  *
  * RETURN STATUS (zaktualizowane w Faza 1 #46):
  *   - 400 — błędna signature (security: odrzucamy fake events)
- *   - 500 — krytyczny błąd w business logic, np. `markBookingPaid` nie udało
- *           się (transient SQLite error). Stripe retry'uje, webhook-dedup
- *           zapewnia że maile NIE zostaną wysłane dwukrotnie (markBookingPaid
- *           jest wywoływane PRZED wysyłką maili — przy retry najpierw idzie
- *           ponownie markBookingPaid, dopiero potem maile).
+ *   - 500 — błąd CHWILOWY, który ponowienie może naprawić: `markBookingPaid`
+ *           nie udało się (przejściowy SQLite) albo Hostify 5xx/429/timeout.
+ *           Stripe retry'uje. Mail do gościa nie pójdzie drugi raz —
+ *           `markBookingPaid` zwraca `newlyPaid=false` przy ponowieniu.
+ *           (Od incydentu 2026-11; wcześniej KAŻDA odmowa Hostify dawała 500
+ *           i 3 dni ponowień.)
+ *   - 200 + status 'error' — błąd TRWAŁY (Hostify 4xx, np. termin zajęty):
+ *           ponawianie nic nie da, admin dostaje czerwony alert mailem.
  *   - 200 — wszystko inne: sukces, skipped (test event, inny brand), albo
  *           email failure (fire-and-forget — nie chcemy 3 dni duplikatów
  *           eventów przez transient SMTP problem).
@@ -171,7 +319,12 @@ function getApartmentName(slug: string): string {
 type HandlerResult =
   | { status: "ok" }
   | { status: "skipped"; reason: string }
-  | { status: "error"; reason: string };
+  /**
+   * `retry: false` — błąd trwały (np. Hostify odmówił, bo termin zajęty):
+   * zapisujemy 'error', ale odpowiadamy Stripe 200, żeby NIE ponawiał przez
+   * kolejne dni. Brak pola = domyślnie ponawiamy (500).
+   */
+  | { status: "error"; reason: string; retry?: boolean };
 
 /**
  * Obsługa `checkout.session.completed` dla OFERT INDYWIDUALNYCH.
@@ -183,7 +336,7 @@ type HandlerResult =
  *   1. markOfferPaid — oferta → status 'paid'.
  *   2. Jeśli offer.blocked → setListingCalendarStatus → 'available' (zdejmuje
  *      ręczną blokadę terminu zanim Hostify dostanie rezerwację).
- *   3. tryCreateHostifyReservation — tworzy rezerwację w Hostify.
+ *   3. ensureHostifyReservation — tworzy (idempotentnie) rezerwację w Hostify.
  *   4. Email do admina z wynikiem Hostify.
  *   5. NIE wysyłamy klientowi zwykłego emailu potwierdzenia rezerwacji
  *      (klient dostał paragon z Stripe; w przyszłości można dodać dedykowany mail).
@@ -268,28 +421,17 @@ async function handleOfferCheckoutCompleted(
   }
 
   // ── 4. Rezerwacja w Hostify ──────────────────────────────────────
-  let hostifyOpts: AdminEmailHostifyOpts;
-  if (isStripeTestMode()) {
-    hostifyOpts = { hostifyStatus: "skipped_test" };
-    console.log(`[stripe webhook] TEST MODE — skipping Hostify for offer ${offerToken}`);
-  } else {
-    const hostifyResult = await tryCreateHostifyReservation(meta, customerEmail);
-    if (hostifyResult.ok) {
-      hostifyOpts = {
-        hostifyStatus: "ok",
-        hostifyReservationId: hostifyResult.reservationId,
-      };
-      console.log(
-        `[stripe webhook] Hostify OK for offer ${offerToken} — id=${hostifyResult.reservationId}`,
-      );
-    } else {
-      hostifyOpts = { hostifyStatus: "failed", hostifyError: hostifyResult.error };
-      console.error(
-        `[stripe webhook] Hostify FAILED for offer ${offerToken}:`,
-        hostifyResult.error,
-      );
-    }
-  }
+  // Ta sama idempotentna ścieżka co dla zwykłych rezerwacji (timeout,
+  // wyszukanie już istniejącej rezerwacji, podział błędów chwilowe/trwałe).
+  // Oferty jak dotąd NIE są ponawiane przez Stripe — admin dostaje mail
+  // z wynikiem i w razie FAIL obsługuje rezerwację ręcznie.
+  const hostifyOutcome = await ensureHostifyReservation(meta, customerEmail, {
+    lookupFirst: false,
+  });
+  const hostifyOpts = toAdminHostifyOpts(hostifyOutcome);
+  console.warn(
+    `[stripe webhook] PODSUMOWANIE oferta ${offerToken} (${sessionId}): Hostify: ${describeOutcome(hostifyOutcome)}`
+  );
 
   // ── 5. Email do admina ───────────────────────────────────────────
   const adminAddress = process.env.EMAIL_ADMIN;
@@ -421,10 +563,11 @@ async function handleCheckoutCompleted(
     };
   }
 
+  let newlyPaid: boolean;
   try {
-    markBookingPaid(meta.bookingId, paymentIntentId, meta);
+    newlyPaid = markBookingPaid(meta.bookingId, paymentIntentId, meta);
     console.log(
-      `[stripe webhook] booking ${meta.bookingId} marked as paid (PI=${paymentIntentId})`
+      `[stripe webhook] booking ${meta.bookingId} marked as paid (PI=${paymentIntentId}, newlyPaid=${newlyPaid})`
     );
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -454,96 +597,14 @@ async function handleCheckoutCompleted(
     }
   }
 
-  // Email do klienta — w jego języku (locale z canonical metadata)
-  try {
-    const clientMail = bookingConfirmationEmail(
-      bookingData,
-      getCustomerLocale(meta)
-    );
-    const messageId = await sendEmail({
-      to: customerEmail,
-      subject: clientMail.subject,
-      html: clientMail.html,
-      text: clientMail.text,
-    });
-    console.log("[stripe webhook] client email sent:", messageId);
-  } catch (err) {
-    console.error("[stripe webhook] client email FAILED:", err);
-    // Nie throw — kontynuujemy z adminem
-  }
-
-  // ── Auto-tworzenie rezerwacji w Hostify (NOWE — analog chillina) ──
-  //
-  // TEST MODE → skip (Hostify ma jedną prod bazę, nie zatykamy kalendarza).
-  // LIVE → tryCreateHostifyReservation; sukces zwraca reservationId,
-  // fail zwraca treść błędu (NIE rzuca wyjątku poza wrapper).
-  //
-  // Wynik (hostifyOpts) idzie do bookingNotificationEmail żeby admin
-  // od razu zobaczył 3-kolorowy panel statusu w mailu (zielony OK /
-  // niebieski TEST / czerwony FAIL).
-  let hostifyOpts: AdminEmailHostifyOpts;
-  if (isStripeTestMode()) {
-    hostifyOpts = { hostifyStatus: "skipped_test" };
-    console.log(
-      `[stripe webhook] TEST MODE — skipping Hostify reservation for booking ${meta.bookingId}`
-    );
-  } else {
-    const hostifyResult = await tryCreateHostifyReservation(meta, customerEmail);
-    if (hostifyResult.ok) {
-      hostifyOpts = {
-        hostifyStatus: "ok",
-        hostifyReservationId: hostifyResult.reservationId,
-      };
-      console.log(
-        `[stripe webhook] Hostify reservation OK — id=${hostifyResult.reservationId} for booking ${meta.bookingId}`
-      );
-    } else {
-      hostifyOpts = {
-        hostifyStatus: "failed",
-        hostifyError: hostifyResult.error,
-      };
-      console.error(
-        `[stripe webhook] Hostify reservation FAILED for booking ${meta.bookingId}:`,
-        hostifyResult.error
-      );
-    }
-  }
-
-  // Email do admina — Z hostifyOpts (3-warianty info panelu).
-  const adminAddress = process.env.EMAIL_ADMIN;
-  if (adminAddress) {
-    try {
-      const adminMail = bookingNotificationEmail(bookingData, hostifyOpts);
-      const messageId = await sendEmail({
-        to: adminAddress,
-        subject: adminMail.subject,
-        html: adminMail.html,
-        text: adminMail.text,
-        replyTo: customerEmail, // żeby reply szło wprost do klienta
-      });
-      console.log("[stripe webhook] admin email sent:", messageId);
-    } catch (err) {
-      console.error("[stripe webhook] admin email FAILED:", err);
-    }
-  } else {
-    console.warn(
-      "[stripe webhook] EMAIL_ADMIN not configured, skipping admin notification"
-    );
-  }
-
-  // ── Status zwrotny — gdy Hostify FAIL w LIVE, zwracamy "error" →
-  // Stripe retry'uje webhook (5min, 30min, 1h, 4h...). Druga próba może
-  // się udać (przejściowy 5xx Hostify, rate-limit). Mail admina został
-  // już wysłany WYŻEJ z czerwonym warningiem, więc Daniel wie żeby
-  // sprawdzić Hostify ręcznie — nie czeka biernie na retry.
-  if (hostifyOpts.hostifyStatus === "failed") {
-    return {
-      status: "error",
-      reason: `Hostify reservation failed: ${hostifyOpts.hostifyError}`,
-    };
-  }
-
-  return { status: "ok" };
+  // Hostify → maile → wynik dla Stripe (wspólne z payment_intent.succeeded).
+  return finishPaidBooking({
+    ref: session.id,
+    meta,
+    customerEmail,
+    bookingData,
+    newlyPaid,
+  });
 }
 
 /**
@@ -627,10 +688,11 @@ async function handlePaymentIntentSucceeded(
     return { status: "error", reason: "missing bookingId in metadata" };
   }
 
+  let newlyPaid: boolean;
   try {
-    markBookingPaid(meta.bookingId, paymentIntent.id, meta);
+    newlyPaid = markBookingPaid(meta.bookingId, paymentIntent.id, meta);
     console.log(
-      `[stripe webhook] booking ${meta.bookingId} marked as paid (PI=${paymentIntent.id})`
+      `[stripe webhook] booking ${meta.bookingId} marked as paid (PI=${paymentIntent.id}, newlyPaid=${newlyPaid})`
     );
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -670,88 +732,16 @@ async function handlePaymentIntentSucceeded(
     }
   }
 
-  // Email do klienta — fire-and-forget. Failure NIE wpływa na status webhook
-  // (chcemy uniknąć 3 dni retry przez Stripe gdy SMTP przejściowo padnie).
-  try {
-    const clientMail = bookingConfirmationEmail(bookingData);
-    const messageId = await sendEmail({
-      to: customerEmail,
-      subject: clientMail.subject,
-      html: clientMail.html,
-      text: clientMail.text,
-    });
-    console.log("[stripe webhook] client email sent:", messageId);
-  } catch (err) {
-    console.error("[stripe webhook] client email FAILED:", err);
-  }
-
-  // ── Auto-tworzenie rezerwacji w Hostify (NOWE — analog chillina) ──
-  //
-  // Identyczny pattern jak w handleCheckoutCompleted (legacy). Patrz tam dla
-  // pełnego rationale. TL;DR:
-  //   - TEST MODE → skip (Hostify ma jedną prod bazę)
-  //   - LIVE OK → mail "ok" + reservationId, return status:"ok"
-  //   - LIVE FAIL → mail "failed" + error, return status:"error" (Stripe retry)
-  let hostifyOpts: AdminEmailHostifyOpts;
-  if (isStripeTestMode()) {
-    hostifyOpts = { hostifyStatus: "skipped_test" };
-    console.log(
-      `[stripe webhook] TEST MODE — skipping Hostify reservation for booking ${meta.bookingId}`
-    );
-  } else {
-    const hostifyResult = await tryCreateHostifyReservation(meta, customerEmail);
-    if (hostifyResult.ok) {
-      hostifyOpts = {
-        hostifyStatus: "ok",
-        hostifyReservationId: hostifyResult.reservationId,
-      };
-      console.log(
-        `[stripe webhook] Hostify reservation OK — id=${hostifyResult.reservationId} for booking ${meta.bookingId}`
-      );
-    } else {
-      hostifyOpts = {
-        hostifyStatus: "failed",
-        hostifyError: hostifyResult.error,
-      };
-      console.error(
-        `[stripe webhook] Hostify reservation FAILED for booking ${meta.bookingId}:`,
-        hostifyResult.error
-      );
-    }
-  }
-
-  // Email do admina — Z hostifyOpts (3-warianty info panelu).
-  const adminAddress = process.env.EMAIL_ADMIN;
-  if (adminAddress) {
-    try {
-      const adminMail = bookingNotificationEmail(bookingData, hostifyOpts);
-      const messageId = await sendEmail({
-        to: adminAddress,
-        subject: adminMail.subject,
-        html: adminMail.html,
-        text: adminMail.text,
-        replyTo: customerEmail,
-      });
-      console.log("[stripe webhook] admin email sent:", messageId);
-    } catch (err) {
-      console.error("[stripe webhook] admin email FAILED:", err);
-    }
-  } else {
-    console.warn(
-      "[stripe webhook] EMAIL_ADMIN not configured, skipping admin notification"
-    );
-  }
-
-  // Gdy Hostify FAIL w LIVE — zwróć "error" → Stripe retry'uje webhook.
-  // Druga próba może się udać (przejściowy 5xx Hostify, rate-limit).
-  if (hostifyOpts.hostifyStatus === "failed") {
-    return {
-      status: "error",
-      reason: `Hostify reservation failed: ${hostifyOpts.hostifyError}`,
-    };
-  }
-
-  return { status: "ok" };
+  // Hostify → maile → wynik dla Stripe. Szczegóły w `finishPaidBooking`.
+  // (Przy okazji naprawione: mail do gościa szedł tu zawsze po polsku —
+  // brakowało przekazania locale; teraz `finishPaidBooking` bierze je z metadata.)
+  return finishPaidBooking({
+    ref: paymentIntent.id,
+    meta,
+    customerEmail,
+    bookingData,
+    newlyPaid,
+  });
 }
 
 /**
@@ -984,6 +974,31 @@ async function handleChargeRefunded(
   return { status: "ok" };
 }
 
+/**
+ * Odpowiedź dla Stripe, gdy handler zwrócił status 'error'.
+ *
+ *   - retry !== false → 500: Stripe ponowi event (5 min, 30 min, 1 h, … do ~3 dni).
+ *     Dla błędów chwilowych: Hostify 5xx/429/timeout, przejściowy błąd SQLite.
+ *   - retry === false → 200 + status 'error' w webhook_events: błąd trwały
+ *     (np. Hostify: "The period is not available"). Incydent 2026-11 pokazał,
+ *     że ponawianie takich odmów przez 3 dni nic nie daje — a mail do admina
+ *     z czerwonym alertem już wyszedł. Ręczny "Resend" z Dashboardu Stripe
+ *     nadal zadziała (dedup traktuje 'error' jako 'retry').
+ */
+function respondToHandlerError(
+  eventId: string,
+  result: { status: "error"; reason: string; retry?: boolean }
+) {
+  markEventProcessed(eventId, "error", result.reason);
+  if (result.retry === false) {
+    console.error(
+      `[stripe webhook] event ${eventId}: błąd TRWAŁY, Stripe NIE będzie ponawiał — ${result.reason}`
+    );
+    return NextResponse.json({ received: true, warning: result.reason }, { status: 200 });
+  }
+  return NextResponse.json({ received: false, error: result.reason }, { status: 500 });
+}
+
 export async function POST(req: Request) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   if (!secret) {
@@ -1108,15 +1123,9 @@ export async function POST(req: Request) {
       } else if (result.status === "skipped") {
         markEventProcessed(event.id, "skipped", result.reason);
       } else {
-        // status='error' → krytyczny problem (np. markBookingPaid pad).
-        // Zwracamy 500 żeby Stripe ponowił event. Idempotencja po naszej
-        // stronie zapewnia że żaden side-effect nie wykona się 2× (mail
-        // jeszcze nie poszedł, bo markBookingPaid jest PRZED mailami).
-        markEventProcessed(event.id, "error", result.reason);
-        return NextResponse.json(
-          { received: false, error: result.reason },
-          { status: 500 }
-        );
+        // status='error' → zapisujemy w webhook_events. Ponowienie przez
+        // Stripe (500) tylko gdy ma sens — patrz `respondToHandlerError`.
+        return respondToHandlerError(event.id, result);
       }
     } else if (event.type === "payment_intent.succeeded") {
       // ── Nowy flow Payment Element (Faza 3 #46) ─────────────────
@@ -1173,16 +1182,9 @@ export async function POST(req: Request) {
       } else if (result.status === "skipped") {
         markEventProcessed(event.id, "skipped", result.reason);
       } else {
-        // status='error' → 500 dla Stripe retry. Idempotencja w webhook-dedup
-        // zapewnia że side-effects (maile) nie wykonają się 2× przy retry
-        // (markBookingPaid jest PRZED mailami, więc retry najpierw idzie
-        // markBookingPaid, dopiero potem maile — jeśli to maile padły,
-        // markBookingPaid jest idempotentne i nie zmieni stanu).
-        markEventProcessed(event.id, "error", result.reason);
-        return NextResponse.json(
-          { received: false, error: result.reason },
-          { status: 500 }
-        );
+        // status='error' → zapisujemy w webhook_events. Ponowienie przez
+        // Stripe (500) tylko gdy ma sens — patrz `respondToHandlerError`.
+        return respondToHandlerError(event.id, result);
       }
     } else if (event.type === "charge.refunded") {
       // ── Sub-faza 48C #48 — refund handler ──────────────────────

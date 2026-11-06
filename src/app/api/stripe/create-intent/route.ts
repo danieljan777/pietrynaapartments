@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { SITE_ID, stripe } from "../../../../lib/stripe";
-import { calculatePrice, getListingBySlug } from "../../../../lib/hostify";
+import {
+  calculatePrice,
+  checkLiveAvailability,
+  getHostifyListingId,
+  getListingBySlug,
+} from "../../../../lib/hostify";
 import {
   MetadataValidationError,
   normalizeToE164,
@@ -365,6 +370,51 @@ export async function POST(req: Request) {
   const apartment = await getListingBySlug(body.apartmentSlug);
   if (!apartment) {
     return NextResponse.json({ error: "Apartment not found" }, { status: 404 });
+  }
+
+  // ── Bramka dostępności — NA ŻYWO, przed jakimkolwiek efektem ubocznym ──
+  //
+  // Incydent 2026-11 (PIET-2026-00021): ten endpoint w ogóle nie sprawdzał
+  // dostępności — liczył tylko cenę. Termin 7→8.11 w 1B, sprzedany dzień
+  // wcześniej na Booking.com, został opłacony drugi raz na naszej stronie
+  // (kalendarz w przeglądarce pochodzi z cache).
+  //
+  // Sprawdzenie stoi PRZED tworzeniem konta, vouchera, bookingId i
+  // PaymentIntentu — odmowa nie zostawia żadnych śmieci w bazie.
+  // Brak odpowiedzi Hostify = odmowa (503): lepiej poprosić o ponowienie
+  // niż pobrać pieniądze za termin, którego może nie być.
+  const isEn = body.customerLanguage === "en";
+  const availability = await checkLiveAvailability(
+    getHostifyListingId(body.apartmentSlug) ?? apartment.id,
+    body.checkin,
+    body.checkout
+  );
+  if (availability.status === "unavailable") {
+    console.warn(
+      `[create-intent] ODMOWA — termin zajęty w Hostify: ${body.apartmentSlug} ` +
+        `${body.checkin}→${body.checkout}, zajęte noce: ${availability.takenNights.join(", ")}`
+    );
+    return NextResponse.json(
+      {
+        error: isEn
+          ? "Sorry, these dates have just been booked. Please choose other dates."
+          : "Przepraszamy, ten termin został właśnie zarezerwowany. Wybierz inne daty.",
+        code: "DATES_UNAVAILABLE",
+        takenNights: availability.takenNights,
+      },
+      { status: 409 }
+    );
+  }
+  if (availability.status === "unknown") {
+    return NextResponse.json(
+      {
+        error: isEn
+          ? "We could not confirm availability right now. Please try again in a moment."
+          : "Nie udało się teraz potwierdzić dostępności terminu. Spróbuj ponownie za chwilę.",
+        code: "AVAILABILITY_UNKNOWN",
+      },
+      { status: 503 }
+    );
   }
 
   // Authoritative cena z Hostify — TA SAMA logika co w create-checkout-session

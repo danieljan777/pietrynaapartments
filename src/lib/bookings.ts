@@ -219,6 +219,8 @@ export function attachPaymentIntent(
  * Oznacz booking jako opłacony i wypełnij wszystkie pola z canonical
  * `RawBookingMetadata` (snapshot z webhook).
  *
+ * Zwraca `true`, gdy status zmienił się na 'paid' w tym wywołaniu.
+ *
  * Idempotentne — jeśli `status` już `'paid'`, nie nadpisuje. Webhook może
  * dostać event 2× przez Stripe retry; webhook-dedup łapie większość przypadków,
  * ale to dodatkowa warstwa bezpieczeństwa.
@@ -227,7 +229,7 @@ export function markBookingPaid(
   bookingId: string,
   paymentIntentId: string,
   meta: RawBookingMetadata
-): void {
+): boolean {
   const db = getDb();
   const now = Date.now();
 
@@ -245,7 +247,7 @@ export function markBookingPaid(
       ? meta.termsAcceptedAt
       : meta.termsAcceptedAt.toISOString();
 
-  db.prepare(
+  const info = db.prepare(
     `UPDATE bookings SET
         payment_intent_id      = COALESCE(payment_intent_id, ?),
         apartment_id           = ?,
@@ -316,6 +318,10 @@ export function markBookingPaid(
     now,
     bookingId
   );
+  // true = rezerwacja przeszła na 'paid' W TYM wywołaniu (pierwsze przetworzenie
+  // płatności). false = była już opłacona (ponowienie webhooka) albo nie istnieje.
+  // Webhook używa tego, żeby mail potwierdzenia do gościa poszedł tylko raz.
+  return info.changes > 0;
 }
 
 /** Oznacz booking jako anulowany (admin lub klient przed paid). */

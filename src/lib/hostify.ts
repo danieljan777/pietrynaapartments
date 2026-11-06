@@ -29,6 +29,15 @@ const SLUG_TO_HOSTIFY_ID: Record<string, string> = {
   "apartament-2": "700052615",
 };
 
+/**
+ * ID listingu Hostify dla sluga — prosto z mapy, bez zapytania do API.
+ * Używane przez bramkę dostępności przed płatnością: lokalny fallback
+ * `data/apartments.ts` ma `id` równe slugowi, nie ID Hostify.
+ */
+export function getHostifyListingId(slug: string): string | undefined {
+  return SLUG_TO_HOSTIFY_ID[slug] || undefined;
+}
+
 /** Reverse map: Hostify ID (string) → slug strony */
 const HOSTIFY_ID_TO_SLUG: Record<string, string> = Object.fromEntries(
   Object.entries(SLUG_TO_HOSTIFY_ID)
@@ -756,6 +765,8 @@ async function hostifyGet<T>(
       "Content-Type": "application/json",
     },
     next: { revalidate: 300 }, // ISR: re-fetch at most every 5 min
+    // Bez limitu czasu zawieszony Hostify trzymałby render / request w nieskończoność.
+    signal: AbortSignal.timeout(HOSTIFY_TIMEOUT_MS),
   });
 
   if (!res.ok) {
@@ -766,6 +777,73 @@ async function hostifyGet<T>(
   }
 
   return (await res.json()) as T;
+}
+
+/**
+ * Limit czasu dla KAŻDEGO wywołania Hostify (ms).
+ *
+ * Incydent 2026-11: zapytania do Hostify nie miały limitu czasu. Jedna
+ * odpowiedź 504 z bramki Hostify i nasz request (np. webhook Stripe) wisiał,
+ * a Stripe w tym czasie ponawiał event. 15 s to z zapasem więcej niż
+ * normalna odpowiedź Hostify (~0,3 s), a wciąż mieści się w oknie, w którym
+ * webhook odpowiada Stripe'owi.
+ */
+const HOSTIFY_TIMEOUT_MS = 15_000;
+
+/**
+ * GET do Hostify BEZ żadnego cache (ani Data Cache Next.js, ani ISR).
+ *
+ * Do decyzji, które muszą widzieć stan Hostify „tu i teraz" — przede
+ * wszystkim sprawdzenie dostępności tuż przed pobraniem płatności. Zwykły
+ * `hostifyGet` cache'uje odpowiedź do 5 min, a przy błędach 429 przy
+ * odświeżaniu może serwować jeszcze starsze dane.
+ *
+ * Jedno automatyczne ponowienie po 1,5 s przy 429 / 5xx / timeout — to
+ * typowo przejściowe stany, a ta funkcja stoi na ścieżce płatności.
+ */
+async function hostifyGetLive<T>(
+  endpoint: string,
+  params?: Record<string, string | number>
+): Promise<T> {
+  if (!HOSTIFY_API_KEY) {
+    throw new Error(
+      "HOSTIFY_API_KEY is empty. Set it in .env.local before calling the API."
+    );
+  }
+
+  const url = new URL(`${HOSTIFY_API_URL}${endpoint}`);
+  if (params) {
+    Object.entries(params).forEach(([k, v]) =>
+      url.searchParams.set(k, String(v))
+    );
+  }
+
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const res = await fetch(url.toString(), {
+        method: "GET",
+        headers: {
+          "x-api-key": HOSTIFY_API_KEY,
+          Accept: "application/json",
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(HOSTIFY_TIMEOUT_MS),
+      });
+      if (res.ok) return (await res.json()) as T;
+
+      const body = await res.text().catch(() => "");
+      lastError = new Error(
+        `Hostify API ${res.status} ${res.statusText} on ${endpoint} — ${body.slice(0, 200)}`
+      );
+      const transient = res.status === 429 || res.status >= 500;
+      if (!transient) break;
+    } catch (err) {
+      lastError = err; // timeout / błąd sieci — przejściowy
+    }
+    if (attempt === 1) await new Promise((r) => setTimeout(r, 1_500));
+  }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
 
 // ─── Helpers ───────────────────────────────────────────────────────
@@ -1286,6 +1364,27 @@ async function fetchLowestPriceNext30Days(
  * Fetch all listings, enriched with amenities/photos/description and today's price.
  */
 async function _getListingsUncached(): Promise<Listing[]> {
+  // ── Szybka ścieżka: znamy ID listingów Pietryny ──────────────────
+  //
+  // Incydent 2026-11: klucz API Hostify obejmuje całe konto (ok. 25
+  // listingów, w tym wszystkie apartamenty chillinlodz.pl). Stara ścieżka
+  // poniżej pobierała KAŻDY listing konta + jego szczegóły + kalendarz
+  // (~50+ zapytań co 5 min), żeby na końcu odfiltrować 2 listingi Pietryny.
+  // Efekt: lawina `429 Too Many Requests` (log 88 MB), która dławiła też
+  // zapytania krytyczne (kalendarz, tworzenie rezerwacji).
+  //
+  // Teraz: gdy mapa SLUG_TO_HOSTIFY_ID jest uzupełniona, pobieramy tylko te
+  // listingi (2 × 2 zapytania). `getListingBySlug` ma własny fallback do
+  // `data/apartments.ts`, więc awaria Hostify nie zostawia pustej strony.
+  const knownSlugs = Object.entries(SLUG_TO_HOSTIFY_ID)
+    .filter(([, id]) => Boolean(id))
+    .map(([slug]) => slug);
+  if (knownSlugs.length > 0) {
+    const listings = await Promise.all(knownSlugs.map((slug) => getListingBySlug(slug)));
+    return listings.filter((l): l is Listing => Boolean(l));
+  }
+
+  // ── Ścieżka ogólna (tylko gdy mapa ID jest pusta) ────────────────
   try {
     const all: HostifyListingRaw[] = [];
     let nextUrl: string | undefined =
@@ -1450,9 +1549,78 @@ export async function getCalendar(
 }
 
 /**
+ * Lista nocy pobytu (YYYY-MM-DD): od checkIn włącznie do checkOut wyłącznie.
+ * Liczone w UTC na samych datach — bez wpływu strefy czasowej serwera.
+ */
+function stayNights(checkIn: string, checkOut: string): string[] {
+  const nights: string[] = [];
+  const cur = new Date(`${checkIn}T00:00:00Z`);
+  const end = new Date(`${checkOut}T00:00:00Z`);
+  if (Number.isNaN(cur.getTime()) || Number.isNaN(end.getTime())) return nights;
+  while (cur < end && nights.length < 400) {
+    nights.push(cur.toISOString().slice(0, 10));
+    cur.setUTCDate(cur.getUTCDate() + 1);
+  }
+  return nights;
+}
+
+export type LiveAvailability =
+  | { status: "available" }
+  /** `takenNights` — noce, które w Hostify NIE mają statusu "available". */
+  | { status: "unavailable"; takenNights: string[] }
+  /** Hostify nie odpowiedział wiarygodnie — NIE wiemy, czy termin jest wolny. */
+  | { status: "unknown"; error: string };
+
+/**
+ * Sprawdza dostępność terminu w Hostify NA ŻYWO (bez żadnego cache).
+ *
+ * Incydent 2026-11 (PIET-2026-00021): termin 7→8.11 w 1B został sprzedany
+ * na Booking.com 5.11 wieczorem, a 6.11 nasza strona i tak przyjęła za niego
+ * płatność — endpoint płatności w ogóle nie sprawdzał dostępności, a
+ * kalendarz na stronie pochodzi z cache. Ta funkcja jest bramką wywoływaną
+ * TUŻ PRZED utworzeniem płatności (create-intent, oferty).
+ *
+ * Kalendarz listingu nadrzędnego obejmuje też rezerwacje z kanałów
+ * (Booking.com zapisuje się na listingu podrzędnym, ale blokuje noc na
+ * nadrzędnym — potwierdzone na rezerwacji #702171821).
+ */
+export async function checkLiveAvailability(
+  listingId: string,
+  checkIn: string,
+  checkOut: string,
+): Promise<LiveAvailability> {
+  const nights = stayNights(checkIn, checkOut);
+  if (nights.length === 0) {
+    return { status: "unknown", error: `invalid range ${checkIn}→${checkOut}` };
+  }
+  try {
+    const data = await hostifyGetLive<HostifyCalendarResponse>("/calendar", {
+      listing_id: listingId,
+      start_date: nights[0],
+      end_date: nights[nights.length - 1],
+    });
+    const byDate = new Map((data.calendar || []).map((d) => [d.date, d.status]));
+    // Brak dnia w odpowiedzi traktujemy jak zajęty — lepiej odmówić niż sprzedać dwa razy.
+    const takenNights = nights.filter((n) => byDate.get(n) !== "available");
+    return takenNights.length === 0
+      ? { status: "available" }
+      : { status: "unavailable", takenNights };
+  } catch (err) {
+    const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+    console.error(
+      `[hostify] checkLiveAvailability failed for ${listingId} ${checkIn}→${checkOut}: ${msg}`,
+    );
+    return { status: "unknown", error: msg };
+  }
+}
+
+/**
  * Check if a listing is fully available for a given date range.
  * Returns `true` only when EVERY night between checkIn (inclusive) and
  * checkOut (exclusive) has status === "available" in Hostify's calendar.
+ *
+ * Od incydentu 2026-11 sprawdza NA ŻYWO (`checkLiveAvailability`) — używa
+ * tego m.in. checkout ofert indywidualnych tuż przed płatnością.
  *
  * Conservative on errors: a missing day or any blocked/booked day → false.
  * Network failure → false (safer to hide than to overbook).
@@ -1462,32 +1630,8 @@ export async function isAvailable(
   checkIn: string,
   checkOut: string,
 ): Promise<boolean> {
-  try {
-    const days = await getCalendar(listingId, checkIn, checkOut);
-    if (days.length === 0) return false;
-
-    const byDate = new Map(days.map((d) => [d.date, d.status]));
-    const start = new Date(checkIn + "T00:00:00");
-    const end = new Date(checkOut + "T00:00:00");
-    if (!(start < end)) return false;
-
-    const cur = new Date(start);
-    while (cur < end) {
-      const y = cur.getFullYear();
-      const m = String(cur.getMonth() + 1).padStart(2, "0");
-      const d = String(cur.getDate()).padStart(2, "0");
-      const key = `${y}-${m}-${d}`;
-      if (byDate.get(key) !== "available") return false;
-      cur.setDate(cur.getDate() + 1);
-    }
-    return true;
-  } catch (err) {
-    console.warn(
-      `[hostify] isAvailable failed for ${listingId} ${checkIn}→${checkOut}:`,
-      err,
-    );
-    return false;
-  }
+  const result = await checkLiveAvailability(listingId, checkIn, checkOut);
+  return result.status === "available";
 }
 
 /**
@@ -1539,6 +1683,8 @@ export async function setListingCalendarStatus(
         "Content-Type": "application/json",
       },
       body: JSON.stringify(body),
+      cache: "no-store",
+      signal: AbortSignal.timeout(HOSTIFY_TIMEOUT_MS),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || (data as { success?: boolean })?.success === false) {
@@ -1676,15 +1822,49 @@ export function getBookingUrl(
 //   3. Hostify automatycznie blokuje kalendarz dla tych dat
 //   4. Funkcja zwraca reservationId (do referencji w mailu admina)
 //
-// FAIL HANDLING:
-//   Funkcja rzuca Error gdy Hostify zwróci non-2xx lub success=false.
-//   Webhook handler łapie wyjątek, wysyła admin email z czerwonym warningiem,
-//   zwraca 500 do Stripe → automatyczny retry (5min, 30min, 1h, 4h...).
+// FAIL HANDLING (od incydentu 2026-11):
+//   Funkcja rzuca `HostifyReservationError` z flagą `transient`:
+//     - transient = true  → 5xx, 429, timeout, błąd sieci. Może się udać przy
+//       ponowieniu — webhook zwraca 500 i Stripe ponawia event.
+//     - transient = false → 4xx z treścią (np. "The period is not available",
+//       "Source names can have at most 25 characters"). Ponawianie NIC nie da
+//       — webhook NIE każe Stripe'owi ponawiać, tylko alarmuje admina.
+//   Przed incydentem każda odmowa 4xx była ponawiana przez Stripe przez
+//   ~3 dni, a w tym czasie termin zajmował ktoś inny.
 //
 // TEST MODE:
 //   Funkcja NIE sprawdza trybu test/live — to robi webhook handler PRZED
 //   wywołaniem (sk_test_ → skip Hostify całkowicie, bo Hostify ma jedną
 //   prod bazę dla wszystkich brandów).
+
+/**
+ * Nazwa źródła rezerwacji w Hostify (pole `source`).
+ *
+ * Incydent 2026-11 — PRZYCZYNA GŁÓWNA: wysyłaliśmy
+ * "Direct booking — pietrynaapartments.pl" (38 znaków). Do sierpnia Hostify
+ * po cichu ucinał to do 25 znaków (rezerwacja z 7.08 ma w Hostify source
+ * "Direct booking — pietryna"), a od jesieni odrzuca całe żądanie:
+ *   400 "Source names can have at most 25 characters."
+ * Każda rezerwacja ze strony od tego momentu przepadała.
+ *
+ * Wyłącznie ASCII, żeby limit nie zależał od tego, czy Hostify liczy znaki
+ * czy bajty (półpauza "—" to 3 bajty w UTF-8).
+ */
+export const HOSTIFY_RESERVATION_SOURCE = "pietrynaapartments.pl";
+const HOSTIFY_SOURCE_MAX_LENGTH = 25;
+
+/** Błąd tworzenia rezerwacji — `transient` decyduje o ponawianiu przez Stripe. */
+export class HostifyReservationError extends Error {
+  readonly transient: boolean;
+  /** Status HTTP z Hostify; 0 = brak odpowiedzi (timeout / sieć). */
+  readonly httpStatus: number;
+  constructor(message: string, opts: { transient: boolean; httpStatus: number }) {
+    super(message);
+    this.name = "HostifyReservationError";
+    this.transient = opts.transient;
+    this.httpStatus = opts.httpStatus;
+  }
+}
 
 interface CreateReservationParams {
   /** listing_id z Hostify (string lub number — Hostify akceptuje oba). */
@@ -1709,17 +1889,19 @@ interface CreateReservationParams {
  * Zwraca reservationId zwrócony przez Hostify, lub null gdy Hostify zwróciło
  * success:true ale bez reservation.id (defensive — nie powinno się zdarzyć).
  *
- * Rzuca Error gdy:
- *   - HOSTIFY_API_KEY niewypełnione (config error)
- *   - Hostify zwróci non-2xx (np. listing_id nie istnieje, kalendarz zajęty)
- *   - Hostify zwróci 2xx ale z success:false (validation error)
+ * Rzuca `HostifyReservationError` gdy:
+ *   - HOSTIFY_API_KEY niewypełnione (config error, transient=false)
+ *   - Hostify nie odpowie w HOSTIFY_TIMEOUT_MS (transient=true)
+ *   - Hostify zwróci 5xx / 429 / nie-JSON (transient=true)
+ *   - Hostify zwróci 4xx lub success:false (transient=false)
  */
 export async function createReservation(
   params: CreateReservationParams
 ): Promise<string | number | null> {
   if (!HOSTIFY_API_KEY) {
-    throw new Error(
-      "HOSTIFY_API_KEY is empty. Set it in .env.local before calling the API."
+    throw new HostifyReservationError(
+      "HOSTIFY_API_KEY is empty. Set it in .env.local before calling the API.",
+      { transient: false, httpStatus: 0 }
     );
   }
 
@@ -1732,22 +1914,36 @@ export async function createReservation(
     email: params.email,
     phone: params.phone || "",
     note: params.note || "",
-    source: "Direct booking — pietrynaapartments.pl",
+    // Twarde zabezpieczenie limitu — gdyby ktoś kiedyś wydłużył stałą.
+    source: HOSTIFY_RESERVATION_SOURCE.slice(0, HOSTIFY_SOURCE_MAX_LENGTH),
     status: "accepted",
     total_price: params.totalPricePln,
     payout_price: params.totalPricePln,
     skip_restrictions: false,
   };
 
-  const res = await fetch(`${HOSTIFY_API_URL}/reservations`, {
-    method: "POST",
-    headers: {
-      "x-api-key": HOSTIFY_API_KEY,
-      Accept: "application/json",
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(reservationBody),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${HOSTIFY_API_URL}/reservations`, {
+      method: "POST",
+      headers: {
+        "x-api-key": HOSTIFY_API_KEY,
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(reservationBody),
+      cache: "no-store",
+      signal: AbortSignal.timeout(HOSTIFY_TIMEOUT_MS),
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+    throw new HostifyReservationError(`Hostify nie odpowiedział — ${msg}`, {
+      transient: true,
+      httpStatus: 0,
+    });
+  }
+
+  const transientStatus = res.status === 429 || res.status >= 500;
 
   // Hostify zwraca JSON z .success bool + .reservation.id przy sukcesie,
   // a przy błędzie czasem JSON .error, czasem plain text (5xx). Defensive parse.
@@ -1755,17 +1951,90 @@ export async function createReservation(
   try {
     result = await res.json();
   } catch {
-    // Non-JSON response (np. 502 z proxy). Rzuć Error z statusem.
-    throw new Error(
-      `Hostify ${res.status} ${res.statusText} — odpowiedź nie była JSON-em`
+    // Non-JSON response (np. 502/504 z proxy). Przy 2xx bez JSON-a nie wiemy,
+    // czy rezerwacja powstała — traktujemy jak przejściowe; ponowienie
+    // najpierw sprawdzi `findExistingHostifyReservation`.
+    throw new HostifyReservationError(
+      `Hostify ${res.status} ${res.statusText} — odpowiedź nie była JSON-em`,
+      { transient: transientStatus || res.ok, httpStatus: res.status }
     );
   }
 
   if (!res.ok || !result?.success) {
-    throw new Error(
-      `Hostify ${res.status}: ${result?.error || JSON.stringify(result).slice(0, 300)}`
+    throw new HostifyReservationError(
+      `Hostify ${res.status}: ${result?.error || JSON.stringify(result).slice(0, 300)}`,
+      { transient: transientStatus, httpStatus: res.status }
     );
   }
 
   return result?.reservation?.id ?? null;
+}
+
+/**
+ * Szuka w Hostify rezerwacji, którą NASZ webhook już utworzył dla tego gościa
+ * i terminu. Chroni przed duplikatem przy ponowieniu webhooka, gdy poprzednia
+ * próba dostała timeout / 504, a Hostify mimo to zapisał rezerwację.
+ *
+ * Dopasowanie (wszystkie warunki naraz):
+ *   - rezerwacja zajmuje pierwszą noc pobytu na tym listingu,
+ *   - checkIn i checkOut są identyczne,
+ *   - status nie jest anulowany,
+ *   - e-mail gościa (GET /guests/{guest_id}) jest ten sam (bez wielkości liter).
+ *
+ * Zwraca ID rezerwacji albo null. Nigdy nie rzuca — przy błędzie zwraca null
+ * (wtedy caller po prostu próbuje utworzyć rezerwację, a Hostify i tak
+ * odrzuci duplikat komunikatem "period is not available").
+ */
+export async function findExistingHostifyReservation(params: {
+  listingId: string;
+  checkin: string;
+  checkout: string;
+  email: string;
+}): Promise<string | number | null> {
+  const email = params.email.trim().toLowerCase();
+  if (!email) return null;
+  try {
+    const cal = await hostifyGetLive<{
+      calendar?: { date: string; reservation_id?: number | null; reservation_ids?: number[] }[];
+    }>("/calendar", {
+      listing_id: params.listingId,
+      start_date: params.checkin,
+      end_date: params.checkin,
+    });
+    const day = (cal.calendar || []).find((d) => d.date === params.checkin);
+    const ids = new Set<number>([
+      ...(day?.reservation_ids ?? []),
+      ...(day?.reservation_id ? [day.reservation_id] : []),
+    ]);
+
+    for (const id of ids) {
+      const r = await hostifyGetLive<{
+        reservation?: {
+          id: number;
+          checkIn?: string;
+          checkOut?: string;
+          status?: string;
+          guest_id?: number | null;
+        };
+      }>(`/reservations/${id}`);
+      const res = r.reservation;
+      if (!res || res.checkIn !== params.checkin || res.checkOut !== params.checkout) continue;
+      if (/cancel|declin|denied/i.test(res.status ?? "")) continue;
+      if (!res.guest_id) continue;
+
+      const g = await hostifyGetLive<{ guest?: { email?: string | null } }>(
+        `/guests/${res.guest_id}`
+      );
+      if ((g.guest?.email ?? "").trim().toLowerCase() === email) {
+        return res.id;
+      }
+    }
+    return null;
+  } catch (err) {
+    console.error(
+      `[hostify] findExistingHostifyReservation failed (${params.listingId} ${params.checkin}→${params.checkout}):`,
+      err instanceof Error ? err.message : err
+    );
+    return null;
+  }
 }
